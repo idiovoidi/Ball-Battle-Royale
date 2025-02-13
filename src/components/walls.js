@@ -1,16 +1,24 @@
 import * as BABYLON from 'babylonjs';
+import { WallTexture } from './textures/WallTexture.js';
 
 export class WallSystem {
     constructor(scene) {
         this.scene = scene;
         this.wallHeight = 5; // Increased height from 2 to 5
+        this.wallTexture = new WallTexture(scene);
         this.wallMaterial = this.createWallMaterial();
     }
 
     createWallMaterial() {
         const wallMaterial = new BABYLON.StandardMaterial('wallMat', this.scene);
-        wallMaterial.diffuseColor = new BABYLON.Color3(0.5, 0.5, 0.5);
+        wallMaterial.diffuseTexture = this.wallTexture.getProceduralTexture();
         wallMaterial.alpha = 0.3;
+        // Enable some nice effects
+        wallMaterial.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+        wallMaterial.emissiveColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+        // Use the procedural texture for some bump effect
+        wallMaterial.bumpTexture = this.wallTexture.getProceduralTexture();
+        wallMaterial.bumpTexture.level = 0.4;
         return wallMaterial;
     }
 
@@ -56,5 +64,11 @@ export class WallSystem {
             new BABYLON.Vector3(-10, wallY, 0),
             new BABYLON.Vector3(0, Math.PI/2, 0)
         );
+    }
+
+    dispose() {
+        if (this.wallTexture) {
+            this.wallTexture.dispose();
+        }
     }
 } 
