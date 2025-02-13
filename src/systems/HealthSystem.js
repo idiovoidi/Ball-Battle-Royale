@@ -55,48 +55,71 @@ export class HealthSystem {
 
     updateHealthIndicator(entity) {
         if (!entity.healthText) {
+            // Create stack panel to hold both texts vertically
+            const stackPanel = new GUI.StackPanel("stackPanel_" + entity.id);
+            stackPanel.isVertical = true;
+            
+            // Create ID text
+            const idText = new GUI.TextBlock("idText_" + entity.id);
+            idText.text = `ID: ${entity.id}`;
+            idText.color = "white";
+            idText.fontSize = 12;
+            idText.height = "16px";
+            idText.outlineWidth = 2;
+            idText.outlineColor = "black";
+
             // Create health text
             const healthText = new GUI.TextBlock("healthText_" + entity.id);
-            healthText.text = `${entity.health}`;
+            healthText.text = `HP: ${entity.health}`;
             healthText.color = "white";
             healthText.fontSize = 14;
+            healthText.height = "18px";
             healthText.outlineWidth = 2;
             healthText.outlineColor = "black";
 
             // Create background for better visibility
             const rect = new GUI.Rectangle("healthRect_" + entity.id);
-            rect.width = "30px";
-            rect.height = "20px";
+            rect.width = "60px";
+            rect.height = "40px";
             rect.cornerRadius = 5;
             rect.background = "rgba(0, 0, 0, 0.5)";
 
+            // Add texts to stack panel
+            stackPanel.addControl(idText);
+            stackPanel.addControl(healthText);
+
             // Add to scene
             this.advancedTexture.addControl(rect);
-            this.advancedTexture.addControl(healthText);
+            this.advancedTexture.addControl(stackPanel);
 
             // Link position to ball
             rect.linkWithMesh(entity.mesh);
             rect.linkOffsetY = -50;
-            healthText.linkWithMesh(entity.mesh);
-            healthText.linkOffsetY = -50;
+            stackPanel.linkWithMesh(entity.mesh);
+            stackPanel.linkOffsetY = -50;
 
             // Store references
             this.entityTracker.updateEntity(entity.id, {
                 healthText,
-                healthRect: rect
+                idText,
+                healthRect: rect,
+                stackPanel
             });
         } else {
             // Update existing health text
-            entity.healthText.text = `${entity.health}`;
+            entity.healthText.text = `HP: ${entity.health}`;
             
             // Update color based on health percentage
             const healthPercentage = entity.health / 100;
             if (healthPercentage < 0.3) {
                 entity.healthText.color = "red";
+                entity.idText.color = "red";
             } else if (healthPercentage < 0.6) {
                 entity.healthText.color = "yellow";
+                entity.idText.color = "yellow";
             } else {
                 entity.healthText.color = "white";
+                entity.idText.color = "white";
             }
         }
     }
@@ -104,7 +127,7 @@ export class HealthSystem {
     handleDeath(entity) {
         // Remove GUI elements first
         if (entity.healthText) {
-            this.advancedTexture.removeControl(entity.healthText);
+            this.advancedTexture.removeControl(entity.stackPanel);
             this.advancedTexture.removeControl(entity.healthRect);
         }
 
