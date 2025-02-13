@@ -1,6 +1,7 @@
 import * as BABYLON from 'babylonjs';
 import * as CANNON from 'cannon-es';
 import { GroundTexture } from '../components/textures/GroundTexture.js';
+import { StadiumLights } from '../components/lighting/StadiumLights.js';
 
 export class SceneSystem {
     constructor(engine) {
@@ -10,6 +11,7 @@ export class SceneSystem {
         this.groundTexture = new GroundTexture(this.scene);
         this.setupGround();
         this.setupLighting();
+        this.stadiumLights = new StadiumLights(this.scene);
     }
 
     createScene() {
@@ -65,12 +67,14 @@ export class SceneSystem {
     }
 
     setupLighting() {
+        // Reduce main light intensity since we have stadium lights
         const light = new BABYLON.HemisphericLight(
             'light',
             new BABYLON.Vector3(0, 1, 0),
             this.scene
         );
-        light.intensity = 0.7;
+        light.intensity = 0.4; // Reduced from 0.7
+        light.groundColor = new BABYLON.Color3(0.2, 0.2, 0.3); // Add some blue-ish bounce light
         return light;
     }
 
@@ -99,6 +103,9 @@ export class SceneSystem {
     dispose() {
         if (this.groundTexture) {
             this.groundTexture.dispose();
+        }
+        if (this.stadiumLights) {
+            this.stadiumLights.dispose();
         }
     }
 } 
