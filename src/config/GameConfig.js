@@ -2,8 +2,8 @@ export const GameConfig = {
     // Ball Entity Configuration
     BallConfig: {
         initial: {
-            count: 10,
-            spawnHeight: 5,
+            count: 20,
+            spawnHeight: 4,
             spawnAreaSize: 15, // Size of the square area where balls can spawn
         },
         physics: {

@@ -106,6 +106,9 @@ export class HealthSystem {
         // Create death explosion at the entity's position
         this.explosionSystem.createDeathExplosion(entity.mesh.position);
 
+        // Call cleanup with shatter effect
+        entity.cleanup(true);
+
         // Remove the entity
         this.entityTracker.removeEntity(entity.id);
     }
