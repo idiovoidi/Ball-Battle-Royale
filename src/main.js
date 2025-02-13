@@ -3,6 +3,7 @@ import 'babylonjs-loaders';
 import { Inspector } from 'babylonjs-inspector';
 import * as CANNON from 'cannon-es';
 import { WallSystem } from './components/walls.js';
+import { RollingBallSystem } from './components/rollingBall.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -75,66 +76,10 @@ const createScene = async function() {
     const wallSystem = new WallSystem(scene);
     wallSystem.createArenaWalls();
 
-    // Entity creation function
-    const createRollingEntity = (position) => {
-        const entity = new Entity();
-        
-        // Create sphere mesh
-        const sphere = BABYLON.MeshBuilder.CreateSphere('sphere', {
-            diameter: 1,
-            segments: 16
-        }, scene);
-        sphere.position = position;
-
-        // Add random color
-        const material = new BABYLON.StandardMaterial('sphereMat', scene);
-        material.diffuseColor = new BABYLON.Color3(
-            Math.random(),
-            Math.random(),
-            Math.random()
-        );
-        sphere.material = material;
-
-        // Add physics
-        sphere.physicsImpostor = new BABYLON.PhysicsImpostor(
-            sphere,
-            BABYLON.PhysicsImpostor.SphereImpostor,
-            { mass: 1, restitution: 0.9, friction: 0.5 }
-        );
-
-        // Add components
-        entity.addComponent('physics', new PhysicsComponent(1, 0.5));
-        entity.addComponent('render', new RenderComponent(sphere));
-
-        return entity;
-    };
-
-    // Create initial entities
-    const entities = [];
-    for (let i = 0; i < 10; i++) {
-        const x = (Math.random() - 0.5) * 15;
-        const z = (Math.random() - 0.5) * 15;
-        const entity = createRollingEntity(new BABYLON.Vector3(x, 5, z));
-        entities.push(entity);
-    }
-
-    // Add random impulses periodically
-    setInterval(() => {
-        entities.forEach(entity => {
-            const renderComp = entity.getComponent('render');
-            if (renderComp && renderComp.mesh.physicsImpostor) {
-                const impulse = new BABYLON.Vector3(
-                    (Math.random() - 0.5) * 5,
-                    0,
-                    (Math.random() - 0.5) * 5
-                );
-                renderComp.mesh.physicsImpostor.applyImpulse(
-                    impulse,
-                    renderComp.mesh.getAbsolutePosition()
-                );
-            }
-        });
-    }, 3000);
+    // Create rolling balls with googly eyes
+    const ballSystem = new RollingBallSystem(scene);
+    ballSystem.createInitialBalls(10);
+    ballSystem.startRandomImpulses(3000);
 
     // Show inspector
     Inspector.Show(scene, {});
