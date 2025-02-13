@@ -7,14 +7,14 @@ export const GameConfig = {
             spawnAreaSize: 15, // Size of the square area where balls can spawn
         },
         physics: {
-            mass: 1,
+            mass: 2,
             restitution: 0.9,
             friction: 0.5,
             diameter: 1,
         },
         health: {
-            min: 75,
-            max: 125,
+            min: 200,
+            max: 800,
             criticalThreshold: 0.3,  // 30% health is critical (red)
             warningThreshold: 0.6,   // 60% health is warning (yellow)
         },
