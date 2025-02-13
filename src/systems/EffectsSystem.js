@@ -6,102 +6,44 @@ export class EffectsSystem {
         this.decals = [];
         this.corpses = [];
         
-        // Create materials with different shades of blood
-        this.bloodMaterials = [
-            this.createBloodMaterial("darkBlood", 0.4, 0, 0, 0.8),
-            this.createBloodMaterial("brightBlood", 0.7, 0, 0, 0.6),
-            this.createBloodMaterial("mainBlood", 0.5, 0, 0, 0.7)
-        ];
+        // Create materials
+        this.bloodMaterial = new BABYLON.StandardMaterial("bloodMaterial", scene);
+        this.bloodMaterial.diffuseColor = new BABYLON.Color3(0.5, 0, 0);
+        this.bloodMaterial.emissiveColor = new BABYLON.Color3(0.3, 0, 0);
+        this.bloodMaterial.alpha = 0.7;
 
         this.corpseMaterial = new BABYLON.StandardMaterial("corpseMaterial", scene);
         this.corpseMaterial.diffuseColor = new BABYLON.Color3(0.2, 0.2, 0.2);
         this.corpseMaterial.alpha = 0.8;
     }
 
-    createBloodMaterial(name, r, g, b, alpha) {
-        const material = new BABYLON.StandardMaterial(name, this.scene);
-        material.diffuseColor = new BABYLON.Color3(r, g, b);
-        material.emissiveColor = new BABYLON.Color3(r * 0.3, g * 0.3, b * 0.3);
-        material.alpha = alpha;
-        material.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
-        return material;
-    }
-
     createBloodDecal(position, normal) {
-        const ground = this.scene.getMeshByName("ground");
-        if (!ground) return;
+        // Create a decal at the collision point
+        const decal = BABYLON.MeshBuilder.CreateDecal("bloodDecal", this.scene.getMeshByName("ground"), {
+            position: position,
+            normal: normal || new BABYLON.Vector3(0, 1, 0),
+            size: new BABYLON.Vector3(1, 1, 1),
+            angle: Math.random() * Math.PI * 2
+        });
 
-        // Create multiple decals for a more complex splatter effect
-        const createSplatterPart = (size, rotation, offset, materialIndex) => {
-            const decalSize = new BABYLON.Vector3(size.x, size.y, size.z);
-            const decalPos = position.add(new BABYLON.Vector3(
-                (Math.random() - 0.5) * offset.x,
-                0.01, // Slight offset to prevent z-fighting
-                (Math.random() - 0.5) * offset.z
-            ));
+        // Apply blood material
+        decal.material = this.bloodMaterial.clone("bloodMaterial_" + this.decals.length);
+        decal.material.alpha = 0.7;
 
-            const decal = BABYLON.MeshBuilder.CreateDecal("bloodDecal", ground, {
-                position: decalPos,
-                normal: normal || new BABYLON.Vector3(0, 1, 0),
-                size: decalSize,
-                angle: rotation + (Math.random() - 0.5) * Math.PI * 0.5
-            });
+        // Add some random rotation and scaling for variety
+        decal.rotation.z = Math.random() * Math.PI;
+        const scale = 0.5 + Math.random() * 0.5;
+        decal.scaling = new BABYLON.Vector3(scale, scale, scale);
 
-            // Clone and apply blood material
-            const material = this.bloodMaterials[materialIndex].clone("bloodMaterial_" + this.decals.length);
-            material.alpha *= 0.8 + Math.random() * 0.4; // Random transparency variation
-            decal.material = material;
+        this.decals.push(decal);
 
-            return decal;
-        };
-
-        // Create main large splatter
-        const mainDecal = createSplatterPart(
-            new BABYLON.Vector3(1.2, 1.2, 1.2),
-            Math.random() * Math.PI * 2,
-            new BABYLON.Vector3(0, 0, 0),
-            2
-        );
-
-        // Create smaller surrounding splatters
-        const numSplatters = 3 + Math.floor(Math.random() * 3);
-        const splatters = [];
-        
-        for (let i = 0; i < numSplatters; i++) {
-            const size = 0.3 + Math.random() * 0.4;
-            const splatter = createSplatterPart(
-                new BABYLON.Vector3(size, size, size),
-                Math.random() * Math.PI * 2,
-                new BABYLON.Vector3(0.8, 0, 0.8),
-                Math.floor(Math.random() * this.bloodMaterials.length)
-            );
-            splatters.push(splatter);
-        }
-
-        // Create directional streaks based on normal
-        const numStreaks = 2 + Math.floor(Math.random() * 2);
-        for (let i = 0; i < numStreaks; i++) {
-            const streakLength = 0.6 + Math.random() * 0.8;
-            const streakWidth = 0.1 + Math.random() * 0.2;
-            const streak = createSplatterPart(
-                new BABYLON.Vector3(streakLength, streakWidth, streakWidth),
-                Math.atan2(normal.z, normal.x),
-                new BABYLON.Vector3(0.3, 0, 0.3),
-                0
-            );
-            splatters.push(streak);
-        }
-
-        // Add all decals to tracking array
-        this.decals.push(mainDecal, ...splatters);
-
-        // Limit the number of decals
-        while (this.decals.length > 100) {
+        // Limit the number of decals to prevent performance issues
+        if (this.decals.length > 50) {
             const oldestDecal = this.decals.shift();
             oldestDecal.dispose();
         }
 
-        return mainDecal;
+        return decal;
     }
 
     createCorpse(deadBall) {
