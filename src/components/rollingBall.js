@@ -4,6 +4,7 @@ export class RollingBallSystem {
     constructor(scene) {
         this.scene = scene;
         this.entities = [];
+        this.emotions = ['happy', 'sad', 'surprised', 'neutral'];
     }
 
     createEye(parent, offsetX, offsetZ) {
@@ -59,6 +60,60 @@ export class RollingBallSystem {
         return { eyeWhite, pupil };
     }
 
+    createMouth(parent, emotion) {
+        const mouthMaterial = new BABYLON.StandardMaterial('mouthMat', this.scene);
+        mouthMaterial.diffuseColor = new BABYLON.Color3(0, 0, 0);
+        
+        let mouth;
+        switch(emotion) {
+            case 'happy':
+                // Create a curved happy mouth using a torus
+                mouth = BABYLON.MeshBuilder.CreateTorus('mouth', {
+                    diameter: 0.4,
+                    thickness: 0.08,
+                    tessellation: 32
+                }, this.scene);
+                mouth.rotation.x = Math.PI;
+                mouth.scaling.y = 0.5;
+                break;
+                
+            case 'sad':
+                // Create a curved sad mouth using a torus
+                mouth = BABYLON.MeshBuilder.CreateTorus('mouth', {
+                    diameter: 0.4,
+                    thickness: 0.08,
+                    tessellation: 32
+                }, this.scene);
+                mouth.scaling.y = 0.5;
+                break;
+                
+            case 'surprised':
+                // Create a circular surprised mouth
+                mouth = BABYLON.MeshBuilder.CreateDisc('mouth', {
+                    radius: 0.15
+                }, this.scene);
+                break;
+                
+            case 'neutral':
+            default:
+                // Create a straight line for neutral expression
+                mouth = BABYLON.MeshBuilder.CreateBox('mouth', {
+                    height: 0.08,
+                    width: 0.4,
+                    depth: 0.08
+                }, this.scene);
+                break;
+        }
+
+        mouth.material = mouthMaterial;
+        mouth.parent = parent;
+        
+        // Position the mouth below the eyes
+        mouth.position = new BABYLON.Vector3(0, 0, 0.35);
+        
+        return mouth;
+    }
+
     createRollingBall(position) {
         // Create main ball body
         const ball = BABYLON.MeshBuilder.CreateSphere('ball', {
@@ -70,7 +125,7 @@ export class RollingBallSystem {
         // Add random color to the ball
         const material = new BABYLON.StandardMaterial('ballMat', this.scene);
         material.diffuseColor = new BABYLON.Color3(
-            Math.random() * 0.5 + 0.5, // Brighter colors (0.5 - 1.0)
+            Math.random() * 0.5 + 0.5,
             Math.random() * 0.5 + 0.5,
             Math.random() * 0.5 + 0.5
         );
@@ -87,10 +142,16 @@ export class RollingBallSystem {
         const leftEye = this.createEye(ball, -0.2, 0.3);
         const rightEye = this.createEye(ball, 0.2, 0.3);
 
+        // Add random emotion mouth
+        const randomEmotion = this.emotions[Math.floor(Math.random() * this.emotions.length)];
+        const mouth = this.createMouth(ball, randomEmotion);
+
         // Create entity with components
         const entity = {
             mesh: ball,
             eyes: [leftEye, rightEye],
+            mouth: mouth,
+            emotion: randomEmotion,
             addRandomImpulse: () => {
                 if (ball.physicsImpostor) {
                     const impulse = new BABYLON.Vector3(
