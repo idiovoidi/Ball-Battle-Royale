@@ -1,10 +1,11 @@
 import * as BABYLON from 'babylonjs';
 
 export class CollisionSystem {
-    constructor(scene, entityTracker, healthSystem) {
+    constructor(scene, entityTracker, healthSystem, effectsSystem) {
         this.scene = scene;
         this.entityTracker = entityTracker;
         this.healthSystem = healthSystem;
+        this.effectsSystem = effectsSystem;
         
         // Create a default particle texture if none exists
         this.particleTexture = new BABYLON.Texture("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", scene);
@@ -105,9 +106,20 @@ export class CollisionSystem {
         this.healthSystem.setHealth(entity1, newHealth1);
         this.healthSystem.setHealth(entity2, newHealth2);
 
-        // Create impact effect
+        // Calculate collision point and normal
         const collisionPoint = mesh1.position.add(mesh2.position).scale(0.5);
-        this.createImpactEffect(collisionPoint, impactSpeed);
+        const collisionNormal = mesh2.position.subtract(mesh1.position).normalize();
+
+        // Create blood effects at collision point
+        this.effectsSystem.createCollisionEffect(collisionPoint, collisionNormal, impactSpeed);
+
+        // If either ball died, create a corpse
+        if (newHealth1 === 0) {
+            this.effectsSystem.createCorpse(mesh1);
+        }
+        if (newHealth2 === 0) {
+            this.effectsSystem.createCorpse(mesh2);
+        }
     }
 
     createImpactEffect(position, impactSpeed) {

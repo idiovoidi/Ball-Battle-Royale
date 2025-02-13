@@ -10,6 +10,7 @@ import { CameraSystem } from './systems/CameraSystem.js';
 import { EntityTrackerSystem } from './systems/EntityTrackerSystem.js';
 import { HealthSystem } from './systems/HealthSystem.js';
 import { CollisionSystem } from './systems/CollisionSystem.js';
+import { EffectsSystem } from './systems/EffectsSystem.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -57,8 +58,11 @@ const initGame = async function() {
     // Initialize health system
     const healthSystem = new HealthSystem(scene, entityTracker);
 
+    // Initialize effects system
+    const effectsSystem = new EffectsSystem(scene);
+
     // Initialize collision system
-    const collisionSystem = new CollisionSystem(scene, entityTracker, healthSystem);
+    const collisionSystem = new CollisionSystem(scene, entityTracker, healthSystem, effectsSystem);
     
     // Create arena walls
     const wallSystem = new WallSystem(scene);
@@ -94,6 +98,7 @@ const initGame = async function() {
     window.ballSystem = ballSystem;
     window.healthSystem = healthSystem;
     window.collisionSystem = collisionSystem;
+    window.effectsSystem = effectsSystem;
 };
 
 // Initialize the game
