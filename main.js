@@ -1,274 +1,177 @@
-import * as BABYLON from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
-import {Inspector} from '@babylonjs/inspector';
+import * as BABYLON from 'babylonjs';
+import 'babylonjs-loaders';
+import { Inspector } from 'babylonjs-inspector';
+import * as CANNON from 'cannon-es';
 
 const canvas = document.getElementById('renderCanvas');
-
 const engine = new BABYLON.Engine(canvas);
 
-const createScene = async function() {
-  const scene = new BABYLON.Scene(engine);
-
-  //scene.createDefaultCameraOrLight(true, false, true);
-  // scene.createDefaultLight();
-  // //const camera = new BABYLON.UniversalCamera('camera', new BABYLON.Vector3(0, 5, -10), scene);
-  const camera = new BABYLON.ArcRotateCamera('camera', 0, 0, 10, new BABYLON.Vector3(0, 0, 0), scene);
-  camera.attachControl(true);
-  // //camera.inputs.addMouseWheel();
-  // //camera.setTarget(BABYLON.Vector3.Zero());
-
-  camera.setPosition(new BABYLON.Vector3(0, 0, -2));
-
-  // camera.lowerBetaLimit = Math.PI / 4;
-  // camera.upperBetaLimit = Math.PI / 2;
-
-  // camera.lowerRadiusLimit = 20;
-  // camera.upperRadiusLimit = 50;
-
-  // const box = new BABYLON.MeshBuilder.CreateBox('myBox', {
-  //   size: 0.7,
-  //   // width: 2,
-  //   // height: 0.05,
-  //   // depth: 0.5,
-  //   // faceColors: [
-  //   //   new BABYLON.Color4(1, 0, 0, 1),
-  //   //   BABYLON.Color3.Green()
-  //   // ]
-  //   faceUV: [
-  //     new BABYLON.Vector4(0, 0, 1/6, 1),
-  //     new BABYLON.Vector4(1/6, 0, 2/6, 1),
-  //     new BABYLON.Vector4(2/6, 0, 3/6, 1),
-  //     new BABYLON.Vector4(3/6, 0, 4/6, 1),
-  //     new BABYLON.Vector4(4/6, 0, 5/6, 1),
-  //     new BABYLON.Vector4(5/6, 0, 1, 1)
-  //   ],
-  //   wrap: true
-  // });
-
-  // const boxCatMat = new BABYLON.StandardMaterial();
-  // boxCatMat.material = boxCatMat;
-  // boxCatMat.emissiveTexture = new BABYLON.Texture('/cats.png');
-  
-  // box.position.x = 1;
-  // box.position = new BABYLON.Vector3(-1, 0.5, 0);
-
-  // box.rotation.x = Math.PI / 4;
-  // box.rotation = new BABYLON.Vector3(0, 0, Math.PI / 6);
-
-  // box.scaling.y = 2;
-  // box.scaling = new BABYLON.Vector3(2, 0.5, 1);
-
-  const utilLayer = new BABYLON.UtilityLayerRenderer(scene);
-
-  // const positionGizmo = new BABYLON.PositionGizmo(utilLayer);
-  // positionGizmo.attachedMesh = box;
-
-  // const rotationGizmo = new BABYLON.RotationGizmo(utilLayer);
-  // rotationGizmo.attachedMesh = box;
-
-  // const scaleGizmo = new BABYLON.ScaleGizmo(utilLayer);
-  // scaleGizmo.attachedMesh = box;
-
-  const sphere = new BABYLON.MeshBuilder.CreateSphere('mySphere', {
-    segments: 50,
-    diameter: 0.3,
-    //diameterY: 0.4
-  }, scene);
-  sphere.position = new BABYLON.Vector3(1, 1.5, 0);
-
-  // const sphereMaterial = new BABYLON.StandardMaterial();
-  // sphere.material = sphereMaterial;
-
-  // // sphereMaterial.diffuseTexture = new BABYLON.Texture('/woodTexture.jpg');
-  // sphereMaterial.emissiveTexture = new BABYLON.Texture('/woodTexture.jpg');
-
-  //sphereMaterial.diffuseColor = new BABYLON.Color3(0, 1, 0);
-  // sphereMaterial.specularColor = new BABYLON.Color3(1, 0, 0);
-
-  // sphereMaterial.ambientColor = new BABYLON.Color3(0, 1, 1);
-  // scene.ambientColor = new BABYLON.Color3(0, 1, 0.5);
-
-  // sphereMaterial.emissiveColor = new BABYLON.Color3(0, 1, 0);
-
-  // sphereMaterial.alpha = 0.2;
-
-  // sphereMaterial.wireframe = true;
-
-  const ground = new BABYLON.MeshBuilder.CreateGround('', {
-    height: 5,
-    width: 10,
-    subdivisions: 5,
-    subdivisionsX: 10
-  });
-
-  // const groundCatMat = new BABYLON.StandardMaterial();
-  // ground.material = groundCatMat;
-  // groundCatMat.emissiveTexture = new BABYLON.Texture('/cats.png');
-
-  // groundCatMat.emissiveTexture.uOffset = 1.4;
-  // groundCatMat.emissiveTexture.vOffset = 1.4;
-
-  // groundCatMat.emissiveTexture.uScale = 5;
-  // groundCatMat.emissiveTexture.vScale = 5;
-
-  // const groundFromHM = new BABYLON.MeshBuilder.CreateGroundFromHeightMap('', '/heightmap.png', {
-  //   height: 10,
-  //   width: 10,
-  //   subdivisions: 50,
-  //   maxHeight: 2
-  // });
-
-  // groundFromHM.material = new BABYLON.StandardMaterial();
-  // groundFromHM.material.wireframe = true;
-
-  // const fontData = await (await fetch('/Montserrat_Regular.json')).json();
-  // const text = new BABYLON.MeshBuilder.CreateText('', 'My Text', fontData, {
-  //   size: 2,
-  //   depth: 0.1,
-  //   resolution: 64
-  // });
-
-  // scene.registerBeforeRender(function() {
-  //   box.rotation.x += 0.01;
-  //   box.rotation.y += 0.01; 
-  //   box.rotation.z += 0.01; 
-  // });
-
-  // BABYLON.Animation.CreateAndStartAnimation(
-  //   'xScaleAnimation',
-  //   box,
-  //   'scaling.x',
-  //   30,
-  //   120,
-  //   0,
-  //   2,
-  //   BABYLON.Animation.ANIMATIONLOOPMODE_CONSTANT,
-  //   new BABYLON.CircleEase
-  // );
-
-  // const animation = new BABYLON.Animation(
-  //   'yRotAnimation',
-  //   'rotation.y',
-  //   30,
-  //   BABYLON.Animation.ANIMATIONTYPE_FLOAT,
-  //   BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE
-  // );
-
-  // const animationKeys = [];
-
-  // animationKeys.push({
-  //   frame: 0,
-  //   value: 0
-  // });
-
-  // animationKeys.push({
-  //   frame: 120,
-  //   value: 2 * Math.PI
-  // });
-
-  // animation.setKeys(animationKeys);
-
-  // box.animations = [];
-  // box.animations.push(animation);
-  // scene.beginAnimation(box, 0, 120, true);
-
-  // const light = new BABYLON.PointLight(
-  //   'pointLight',
-  //   new BABYLON.Vector3(0, 1, 0),
-  //   scene
-  // );
-
-  // const light = new BABYLON.SpotLight(
-  //   'spotLight',
-  //   new BABYLON.Vector3(0, 1, 0),
-  //   new BABYLON.Vector3(0, -1, 0),
-  //   Math.PI / 3,
-  //   2,
-  //   scene
-  // );
-  // light.range = 10;
-
-  const light = new BABYLON.DirectionalLight(
-    'directionalLight',
-    new BABYLON.Vector3(-2, -3, 0),
-    scene
-  );
-  // light.intensity = 0.5
-
-  // const light = new BABYLON.HemisphericLight(
-  //   'hemisphericLight',
-  //   new BABYLON.Vector3(-5, 5, 0),
-  //   scene
-  // );
-  // light.groundColor = new BABYLON.Color3(0, 1, 0);
-
-  // light.diffuse = new BABYLON.Color3(0, 0, 1);
-  // light.specular = new BABYLON.Color3(0, 1, 0);
-
-  const lightGizmo = new BABYLON.LightGizmo(utilLayer);
-  lightGizmo.light = light;
-
-  const shadowGenerator = new BABYLON.ShadowGenerator(1024, light);
-
-  shadowGenerator.addShadowCaster(sphere);
-  ground.receiveShadows = true;
-
-  //shadowGenerator.setDarkness(0.5);
-  shadowGenerator.useBlurExponentialShadowMap = true;
-  shadowGenerator.useKernelBlur = true;
-  shadowGenerator.blurKernel = 64;
-
-  // scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
-  // scene.fogStart = 10;
-  // scene.fogEnd = 60;
-
-  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.08;
-  scene.fogColor = new BABYLON.Color3(0.3, 0.2, 0.6);
-
-  scene.onPointerDown = function castRay() {
-    const hit = scene.pick(scene.pointerX, scene.pointerY);
-
-    if(hit.pickedMesh && hit.pickedMesh.name === 'mySphere') {
-      hit.pickedMesh.material = new BABYLON.StandardMaterial();
-      hit.pickedMesh.material.diffuseColor = BABYLON.Color3.Red();
+// ECS Components
+class PhysicsComponent {
+    constructor(mass, radius) {
+        this.mass = mass;
+        this.radius = radius;
+        this.body = null;
     }
-  }
-
-  BABYLON.SceneLoader.ImportMesh(
-    '',
-    '/',
-    'Cow.gltf',
-    scene,
-    function(meshes, particleSystems, skeletons, animationGroups) {
-      const model = meshes[0];
-      model.scaling = new BABYLON.Vector3(0.25, 0.25, 0.25);
-
-      animationGroups[5].play(true);
-    }
-  );
-
-  BABYLON.SceneLoader.ImportMeshAsync("", "/", "Cow.gltf", scene).then((result) => {
-    const importedAnimGroups = result.animationGroups;
-    importedAnimGroups[3].play(true);
-  });
-
-  const bgMusic = new BABYLON.Sound('mySong', '/DivKid.mp3', scene, null, {
-    loop: true,
-    autoplay: true
-  });
-
-  return scene;
 }
 
-const scene = await createScene();
+class RenderComponent {
+    constructor(mesh) {
+        this.mesh = mesh;
+    }
+}
 
-engine.runRenderLoop(function() {
-  scene.render();
+class Entity {
+    constructor() {
+        this.components = new Map();
+    }
+
+    addComponent(componentName, component) {
+        this.components.set(componentName, component);
+    }
+
+    getComponent(componentName) {
+        return this.components.get(componentName);
+    }
+}
+
+const createScene = async function() {
+    const scene = new BABYLON.Scene(engine);
+    
+    // Camera setup
+    const camera = new BABYLON.ArcRotateCamera('camera', 0, Math.PI/3, 20, new BABYLON.Vector3(0, 0, 0), scene);
+    camera.attachControl(true);
+    camera.setPosition(new BABYLON.Vector3(0, 15, -20));
+
+    // Lighting
+    const light = new BABYLON.HemisphericLight('light', new BABYLON.Vector3(0, 1, 0), scene);
+    light.intensity = 0.7;
+
+    // Enable physics with Cannon.js
+    const gravityVector = new BABYLON.Vector3(0, -9.81, 0);
+    const physicsPlugin = new BABYLON.CannonJSPlugin(true, 10, CANNON);
+    scene.enablePhysics(gravityVector, physicsPlugin);
+
+    // Create arena ground
+    const ground = BABYLON.MeshBuilder.CreateGround('ground', {
+        width: 20,
+        height: 20,
+        subdivisions: 1
+    }, scene);
+    
+    // Add material to ground
+    const groundMaterial = new BABYLON.StandardMaterial('groundMat', scene);
+    groundMaterial.diffuseColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+    ground.material = groundMaterial;
+    
+    ground.physicsImpostor = new BABYLON.PhysicsImpostor(
+        ground,
+        BABYLON.PhysicsImpostor.BoxImpostor,
+        { mass: 0, restitution: 0.9, friction: 0.5 }
+    );
+
+    // Add arena walls
+    const wallMaterial = new BABYLON.StandardMaterial('wallMat', scene);
+    wallMaterial.diffuseColor = new BABYLON.Color3(0.5, 0.5, 0.5);
+    wallMaterial.alpha = 0.3;
+
+    const createWall = (position, rotation) => {
+        const wall = BABYLON.MeshBuilder.CreateBox('wall', {
+            width: 20,
+            height: 2,
+            depth: 0.3
+        }, scene);
+        wall.position = position;
+        wall.rotation = rotation;
+        wall.material = wallMaterial;
+        wall.physicsImpostor = new BABYLON.PhysicsImpostor(
+            wall,
+            BABYLON.PhysicsImpostor.BoxImpostor,
+            { mass: 0, restitution: 0.9, friction: 0.5 }
+        );
+    };
+
+    // Create four walls
+    createWall(new BABYLON.Vector3(0, 1, 10), BABYLON.Vector3.Zero());
+    createWall(new BABYLON.Vector3(0, 1, -10), BABYLON.Vector3.Zero());
+    createWall(new BABYLON.Vector3(10, 1, 0), new BABYLON.Vector3(0, Math.PI/2, 0));
+    createWall(new BABYLON.Vector3(-10, 1, 0), new BABYLON.Vector3(0, Math.PI/2, 0));
+
+    // Entity creation function
+    const createRollingEntity = (position) => {
+        const entity = new Entity();
+        
+        // Create sphere mesh
+        const sphere = BABYLON.MeshBuilder.CreateSphere('sphere', {
+            diameter: 1,
+            segments: 16
+        }, scene);
+        sphere.position = position;
+
+        // Add random color
+        const material = new BABYLON.StandardMaterial('sphereMat', scene);
+        material.diffuseColor = new BABYLON.Color3(
+            Math.random(),
+            Math.random(),
+            Math.random()
+        );
+        sphere.material = material;
+
+        // Add physics
+        sphere.physicsImpostor = new BABYLON.PhysicsImpostor(
+            sphere,
+            BABYLON.PhysicsImpostor.SphereImpostor,
+            { mass: 1, restitution: 0.9, friction: 0.5 }
+        );
+
+        // Add components
+        entity.addComponent('physics', new PhysicsComponent(1, 0.5));
+        entity.addComponent('render', new RenderComponent(sphere));
+
+        return entity;
+    };
+
+    // Create initial entities
+    const entities = [];
+    for (let i = 0; i < 10; i++) {
+        const x = (Math.random() - 0.5) * 15;
+        const z = (Math.random() - 0.5) * 15;
+        const entity = createRollingEntity(new BABYLON.Vector3(x, 5, z));
+        entities.push(entity);
+    }
+
+    // Add random impulses periodically
+    setInterval(() => {
+        entities.forEach(entity => {
+            const renderComp = entity.getComponent('render');
+            if (renderComp && renderComp.mesh.physicsImpostor) {
+                const impulse = new BABYLON.Vector3(
+                    (Math.random() - 0.5) * 5,
+                    0,
+                    (Math.random() - 0.5) * 5
+                );
+                renderComp.mesh.physicsImpostor.applyImpulse(
+                    impulse,
+                    renderComp.mesh.getAbsolutePosition()
+                );
+            }
+        });
+    }, 3000);
+
+    // Show inspector
+    Inspector.Show(scene, {});
+
+    return scene;
+};
+
+// Create and run the scene
+createScene().then(scene => {
+    engine.runRenderLoop(() => {
+        scene.render();
+    });
 });
 
-window.addEventListener('resize', function() {
-  engine.resize();
+// Handle window resize
+window.addEventListener('resize', () => {
+    engine.resize();
 });
-
-Inspector.Show(scene, {});

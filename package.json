@@ -8,10 +8,13 @@
     "build": "vite build",
     "preview": "vite preview"
   },
+  "dependencies": {
+    "babylonjs": "^6.9.0",
+    "babylonjs-loaders": "^6.9.0",
+    "babylonjs-inspector": "^6.9.0",
+    "cannon-es": "^0.20.0"
+  },
   "devDependencies": {
-    "@babylonjs/core": "^6.9.0",
-    "@babylonjs/inspector": "^6.9.0",
-    "@babylonjs/loaders": "^6.9.0",
     "vite": "^4.3.2"
   }
 }
