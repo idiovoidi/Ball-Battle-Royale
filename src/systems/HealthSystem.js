@@ -7,39 +7,10 @@ export class HealthSystem {
         this.entityTracker = entityTracker;
         // Create a single shared UI texture for all health indicators
         this.advancedTexture = GUI.AdvancedDynamicTexture.CreateFullscreenUI("HealthUI");
-        this.setupCollisionHandling();
     }
 
-    setupCollisionHandling() {
-        this.scene.onPhysicsCollide = (collider, collidedWith) => {
-            // Only handle ball-to-ball collisions
-            if (collider.object.name === 'ball' && collidedWith.object.name === 'ball') {
-                const colliderEntity = this.findEntityByMesh(collider.object);
-                const collidedEntity = this.findEntityByMesh(collidedWith.object);
-
-                if (colliderEntity && collidedEntity) {
-                    // Calculate damage based on collision velocity
-                    const relativeVelocity = collider.object.physicsImpostor.getLinearVelocity()
-                        .subtract(collidedWith.object.physicsImpostor.getLinearVelocity());
-                    const impactSpeed = relativeVelocity.length();
-                    const damage = Math.floor(impactSpeed * 2); // Adjust multiplier for desired damage scaling
-
-                    this.applyDamage(colliderEntity, damage);
-                    this.applyDamage(collidedEntity, damage);
-                }
-            }
-        };
-    }
-
-    findEntityByMesh(mesh) {
-        return this.entityTracker.getAllEntities()
-            .find(entity => entity.mesh === mesh);
-    }
-
-    applyDamage(entity, damage) {
-        if (entity.health) {
-            const newHealth = Math.max(0, entity.health - damage);
-            
+    setHealth(entity, newHealth) {
+        if (entity) {
             // Update the entity's health
             this.entityTracker.updateEntity(entity.id, { health: newHealth });
 

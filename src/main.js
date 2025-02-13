@@ -9,6 +9,7 @@ import { SceneSystem } from './systems/SceneSystem.js';
 import { CameraSystem } from './systems/CameraSystem.js';
 import { EntityTrackerSystem } from './systems/EntityTrackerSystem.js';
 import { HealthSystem } from './systems/HealthSystem.js';
+import { CollisionSystem } from './systems/CollisionSystem.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -55,6 +56,9 @@ const initGame = async function() {
     
     // Initialize health system
     const healthSystem = new HealthSystem(scene, entityTracker);
+
+    // Initialize collision system
+    const collisionSystem = new CollisionSystem(scene, entityTracker, healthSystem);
     
     // Create arena walls
     const wallSystem = new WallSystem(scene);
@@ -74,13 +78,6 @@ const initGame = async function() {
     
     ballSystem.startRandomImpulses(3000);
 
-    // Add some camera effects when balls collide
-    scene.onPhysicsCollide = (collider, collidedWith) => {
-        if (collider.object.name === 'ball' && collidedWith.object.name === 'wall') {
-            cameraSystem.shake(200, 0.2); // Subtle shake on wall collision
-        }
-    };
-
     // Show inspector in development
     sceneSystem.showInspector();
 
@@ -96,6 +93,7 @@ const initGame = async function() {
     window.entityTracker = entityTracker;
     window.ballSystem = ballSystem;
     window.healthSystem = healthSystem;
+    window.collisionSystem = collisionSystem;
 };
 
 // Initialize the game

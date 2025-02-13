@@ -20,6 +20,18 @@ export class SceneSystem {
         const gravityVector = new BABYLON.Vector3(0, -9.81, 0);
         const physicsPlugin = new BABYLON.CannonJSPlugin(true, 10, CANNON);
         this.scene.enablePhysics(gravityVector, physicsPlugin);
+        
+        // Enable collision detection
+        this.scene.collisionsEnabled = true;
+        
+        // Configure physics engine
+        const physicsEngine = this.scene.getPhysicsEngine();
+        physicsEngine.setTimeStep(1/60);
+        
+        // Enable debug mode in development
+        if (process.env.NODE_ENV === 'development') {
+            this.scene.debugLayer.show();
+        }
     }
 
     setupGround() {

@@ -131,12 +131,23 @@ export class RollingBallSystem {
         );
         ball.material = material;
 
-        // Add physics to the ball
+        // Enable collisions for the ball
+        ball.checkCollisions = true;
+
+        // Add physics to the ball with proper collision settings
         ball.physicsImpostor = new BABYLON.PhysicsImpostor(
             ball,
             BABYLON.PhysicsImpostor.SphereImpostor,
-            { mass: 1, restitution: 0.9, friction: 0.5 }
+            { 
+                mass: 1, 
+                restitution: 0.9, 
+                friction: 0.5,
+                ignoreParent: true
+            }
         );
+
+        // Ensure the ball's name is set for collision detection
+        ball.name = 'ball';
 
         // Add googly eyes
         const leftEye = this.createEye(ball, -0.2, 0.3);
@@ -155,9 +166,9 @@ export class RollingBallSystem {
             addRandomImpulse: () => {
                 if (ball.physicsImpostor) {
                     const impulse = new BABYLON.Vector3(
-                        (Math.random() - 0.5) * 5,
+                        (Math.random() - 0.5) * 20,
                         0,
-                        (Math.random() - 0.5) * 5
+                        (Math.random() - 0.5) * 20
                     );
                     ball.physicsImpostor.applyImpulse(
                         impulse,
