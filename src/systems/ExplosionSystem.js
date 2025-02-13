@@ -1,4 +1,5 @@
 import * as BABYLON from 'babylonjs';
+import { GameConfig } from '../config/GameConfig.js';
 
 export class ExplosionSystem {
     constructor(scene) {
@@ -10,8 +11,14 @@ export class ExplosionSystem {
     }
 
     createDeathExplosion(position) {
+        const config = GameConfig.ExplosionConfig;
+        
         // Create explosion particle system
-        const explosion = new BABYLON.ParticleSystem("explosion", 2000, this.scene);
+        const explosion = new BABYLON.ParticleSystem(
+            "explosion", 
+            config.core.particleCount, 
+            this.scene
+        );
         explosion.particleTexture = this.particleTexture;
         explosion.emitter = position;
         
@@ -20,56 +27,94 @@ export class ExplosionSystem {
         explosion.maxEmitBox = new BABYLON.Vector3(0.5, 0.5, 0.5);
         
         // Set particle colors
-        explosion.color1 = new BABYLON.Color4(1, 0.5, 0, 1.0);  // Orange
-        explosion.color2 = new BABYLON.Color4(1, 0.2, 0, 1.0);  // Deep orange
-        explosion.colorDead = new BABYLON.Color4(0, 0, 0, 0.0); // Fade to transparent
+        explosion.color1 = new BABYLON.Color4(
+            config.core.colors.start.r,
+            config.core.colors.start.g,
+            config.core.colors.start.b,
+            config.core.colors.start.a
+        );
+        explosion.color2 = new BABYLON.Color4(
+            config.core.colors.mid.r,
+            config.core.colors.mid.g,
+            config.core.colors.mid.b,
+            config.core.colors.mid.a
+        );
+        explosion.colorDead = new BABYLON.Color4(
+            config.core.colors.end.r,
+            config.core.colors.end.g,
+            config.core.colors.end.b,
+            config.core.colors.end.a
+        );
 
-        // Configure particle sizes
-        explosion.minSize = 0.1;
-        explosion.maxSize = 0.5;
+        // Configure particle properties
+        explosion.minSize = config.core.size.min;
+        explosion.maxSize = config.core.size.max;
+        explosion.minLifeTime = config.core.lifetime.min;
+        explosion.maxLifeTime = config.core.lifetime.max;
+        explosion.emitRate = config.core.emitRate;
+        explosion.minEmitPower = config.core.power.min;
+        explosion.maxEmitPower = config.core.power.max;
         
-        // Set particle lifetimes
-        explosion.minLifeTime = 0.3;
-        explosion.maxLifeTime = 1.5;
-        
-        // Configure emission properties
-        explosion.emitRate = 2000;
+        // Physics properties
         explosion.gravity = new BABYLON.Vector3(0, -9.81, 0);
         explosion.direction1 = new BABYLON.Vector3(-1, 1, -1);
         explosion.direction2 = new BABYLON.Vector3(1, 1, 1);
-        explosion.minEmitPower = 1;
-        explosion.maxEmitPower = 3;
         explosion.updateSpeed = 0.01;
-
-        // Add some randomization to particle movement
         explosion.minAngularSpeed = -Math.PI;
         explosion.maxAngularSpeed = Math.PI;
 
-        // Add a blasting wave effect
-        const blastWave = new BABYLON.ParticleSystem("blastWave", 100, this.scene);
+        // Create blast wave
+        const blastWave = new BABYLON.ParticleSystem(
+            "blastWave", 
+            config.blastWave.particleCount, 
+            this.scene
+        );
         blastWave.particleTexture = this.particleTexture;
         blastWave.emitter = position;
         blastWave.minEmitBox = new BABYLON.Vector3(-0.2, -0.2, -0.2);
         blastWave.maxEmitBox = new BABYLON.Vector3(0.2, 0.2, 0.2);
-        blastWave.color1 = new BABYLON.Color4(1, 0.7, 0, 1.0);
-        blastWave.color2 = new BABYLON.Color4(1, 0.5, 0, 1.0);
-        blastWave.colorDead = new BABYLON.Color4(0, 0, 0, 0.0);
-        blastWave.minSize = 0.3;
-        blastWave.maxSize = 0.8;
-        blastWave.minLifeTime = 0.2;
-        blastWave.maxLifeTime = 0.4;
-        blastWave.emitRate = 500;
-        blastWave.minEmitPower = 5;
-        blastWave.maxEmitPower = 8;
+        
+        // Set blast wave colors
+        blastWave.color1 = new BABYLON.Color4(
+            config.blastWave.colors.start.r,
+            config.blastWave.colors.start.g,
+            config.blastWave.colors.start.b,
+            config.blastWave.colors.start.a
+        );
+        blastWave.color2 = new BABYLON.Color4(
+            config.blastWave.colors.mid.r,
+            config.blastWave.colors.mid.g,
+            config.blastWave.colors.mid.b,
+            config.blastWave.colors.mid.a
+        );
+        blastWave.colorDead = new BABYLON.Color4(
+            config.blastWave.colors.end.r,
+            config.blastWave.colors.end.g,
+            config.blastWave.colors.end.b,
+            config.blastWave.colors.end.a
+        );
+
+        // Configure blast wave properties
+        blastWave.minSize = config.blastWave.size.min;
+        blastWave.maxSize = config.blastWave.size.max;
+        blastWave.minLifeTime = config.blastWave.lifetime.min;
+        blastWave.maxLifeTime = config.blastWave.lifetime.max;
+        blastWave.emitRate = config.blastWave.emitRate;
+        blastWave.minEmitPower = config.blastWave.power.min;
+        blastWave.maxEmitPower = config.blastWave.power.max;
         blastWave.gravity = new BABYLON.Vector3(0, 0, 0);
         blastWave.direction1 = new BABYLON.Vector3(-1, 0, -1);
         blastWave.direction2 = new BABYLON.Vector3(1, 0, 1);
 
-        // Add a flash of light at explosion point
+        // Add a flash of light
         const light = new BABYLON.PointLight("explosionLight", position, this.scene);
-        light.intensity = 2;
-        light.diffuse = new BABYLON.Color3(1, 0.7, 0);
-        light.specular = new BABYLON.Color3(1, 0.7, 0);
+        light.intensity = config.light.intensity;
+        light.diffuse = new BABYLON.Color3(
+            config.light.color.r,
+            config.light.color.g,
+            config.light.color.b
+        );
+        light.specular = light.diffuse.clone();
 
         // Start effects
         explosion.start();
@@ -85,14 +130,14 @@ export class ExplosionSystem {
         );
 
         let lightKeys = [
-            { frame: 0, value: 2 },
-            { frame: 15, value: 0.5 },
-            { frame: 30, value: 0 }
+            { frame: 0, value: config.light.intensity },
+            { frame: config.light.fadeFrames / 2, value: config.light.intensity / 4 },
+            { frame: config.light.fadeFrames, value: 0 }
         ];
 
         lightAnimation.setKeys(lightKeys);
         light.animations.push(lightAnimation);
-        this.scene.beginAnimation(light, 0, 30, false, 1, () => {
+        this.scene.beginAnimation(light, 0, config.light.fadeFrames, false, 1, () => {
             light.dispose();
         });
 

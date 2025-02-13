@@ -1,10 +1,12 @@
 import * as BABYLON from 'babylonjs';
+import { GameConfig } from '../config/GameConfig.js';
 
 export class RollingBallSystem {
     constructor(scene, entityTracker) {
         this.scene = scene;
         this.entityTracker = entityTracker;
         this.emotions = ['happy', 'sad', 'surprised', 'neutral'];
+        this.config = GameConfig.BallConfig;
     }
 
     createEye(parent, offsetX, offsetZ) {
@@ -117,7 +119,7 @@ export class RollingBallSystem {
     createRollingBall(position) {
         // Create main ball body
         const ball = BABYLON.MeshBuilder.CreateSphere('ball', {
-            diameter: 1,
+            diameter: this.config.physics.diameter,
             segments: 16
         }, this.scene);
         ball.position = position;
@@ -139,9 +141,9 @@ export class RollingBallSystem {
             ball,
             BABYLON.PhysicsImpostor.SphereImpostor,
             { 
-                mass: 1, 
-                restitution: 0.9, 
-                friction: 0.5,
+                mass: this.config.physics.mass, 
+                restitution: this.config.physics.restitution, 
+                friction: this.config.physics.friction,
                 ignoreParent: true
             }
         );
@@ -166,9 +168,9 @@ export class RollingBallSystem {
             addRandomImpulse: () => {
                 if (ball.physicsImpostor) {
                     const impulse = new BABYLON.Vector3(
-                        (Math.random() - 0.5) * 20,
+                        (Math.random() - 0.5) * this.config.movement.impulseStrength,
                         0,
-                        (Math.random() - 0.5) * 20
+                        (Math.random() - 0.5) * this.config.movement.impulseStrength
                     );
                     ball.physicsImpostor.applyImpulse(
                         impulse,
@@ -194,11 +196,11 @@ export class RollingBallSystem {
         return this.entityTracker.registerEntity(entity, ['balls', `emotion_${randomEmotion}`]);
     }
 
-    createInitialBalls(count = 10) {
+    createInitialBalls(count = this.config.initial.count) {
         for (let i = 0; i < count; i++) {
-            const x = (Math.random() - 0.5) * 15;
-            const z = (Math.random() - 0.5) * 15;
-            this.createRollingBall(new BABYLON.Vector3(x, 5, z));
+            const x = (Math.random() - 0.5) * this.config.initial.spawnAreaSize;
+            const z = (Math.random() - 0.5) * this.config.initial.spawnAreaSize;
+            this.createRollingBall(new BABYLON.Vector3(x, this.config.initial.spawnHeight, z));
         }
     }
 
@@ -208,7 +210,7 @@ export class RollingBallSystem {
         });
     }
 
-    startRandomImpulses(interval = 3000) {
+    startRandomImpulses(interval = this.config.movement.impulseInterval) {
         setInterval(() => this.addRandomImpulses(), interval);
     }
 

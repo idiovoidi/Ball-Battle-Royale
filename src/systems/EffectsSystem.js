@@ -1,4 +1,5 @@
 import * as BABYLON from 'babylonjs';
+import { GameConfig } from '../config/GameConfig.js';
 
 export class EffectsSystem {
     constructor(scene) {
@@ -10,35 +11,37 @@ export class EffectsSystem {
         this.bloodMaterial = new BABYLON.StandardMaterial("bloodMaterial", scene);
         this.bloodMaterial.diffuseColor = new BABYLON.Color3(0.5, 0, 0);
         this.bloodMaterial.emissiveColor = new BABYLON.Color3(0.3, 0, 0);
-        this.bloodMaterial.alpha = 0.7;
+        this.bloodMaterial.alpha = GameConfig.EffectsConfig.decals.alpha;
 
         this.corpseMaterial = new BABYLON.StandardMaterial("corpseMaterial", scene);
         this.corpseMaterial.diffuseColor = new BABYLON.Color3(0.2, 0.2, 0.2);
-        this.corpseMaterial.alpha = 0.8;
+        this.corpseMaterial.alpha = GameConfig.EffectsConfig.corpses.fadeStep;
     }
 
     createBloodDecal(position, normal) {
+        const config = GameConfig.EffectsConfig.decals;
+        
         // Create a decal at the collision point
         const decal = BABYLON.MeshBuilder.CreateDecal("bloodDecal", this.scene.getMeshByName("ground"), {
             position: position,
             normal: normal || new BABYLON.Vector3(0, 1, 0),
-            size: new BABYLON.Vector3(1, 1, 1),
+            size: new BABYLON.Vector3(config.defaultSize, config.defaultSize, config.defaultSize),
             angle: Math.random() * Math.PI * 2
         });
 
         // Apply blood material
         decal.material = this.bloodMaterial.clone("bloodMaterial_" + this.decals.length);
-        decal.material.alpha = 0.7;
+        decal.material.alpha = config.alpha;
 
         // Add some random rotation and scaling for variety
         decal.rotation.z = Math.random() * Math.PI;
-        const scale = 0.5 + Math.random() * 0.5;
+        const scale = config.defaultSize - (Math.random() * config.sizeVariation);
         decal.scaling = new BABYLON.Vector3(scale, scale, scale);
 
         this.decals.push(decal);
 
-        // Limit the number of decals to prevent performance issues
-        if (this.decals.length > 50) {
+        // Limit the number of decals
+        if (this.decals.length > config.maxCount) {
             const oldestDecal = this.decals.shift();
             oldestDecal.dispose();
         }
@@ -47,6 +50,8 @@ export class EffectsSystem {
     }
 
     createCorpse(deadBall) {
+        const config = GameConfig.EffectsConfig.corpses;
+        
         // Create a flattened sphere to represent the corpse
         const corpse = BABYLON.MeshBuilder.CreateSphere("corpse", {
             diameter: 1,
@@ -61,7 +66,11 @@ export class EffectsSystem {
         );
 
         // Flatten the sphere to make it look like a squished ball
-        corpse.scaling = new BABYLON.Vector3(1.2, 0.2, 1.2);
+        corpse.scaling = new BABYLON.Vector3(
+            config.scale.x,
+            config.scale.y,
+            config.scale.z
+        );
 
         // Apply the corpse material
         const material = this.corpseMaterial.clone("corpseMaterial_" + this.corpses.length);
@@ -77,7 +86,7 @@ export class EffectsSystem {
         this.corpses.push(corpse);
 
         // Limit the number of corpses
-        if (this.corpses.length > 20) {
+        if (this.corpses.length > config.maxCount) {
             const oldestCorpse = this.corpses.shift();
             oldestCorpse.dispose();
         }
@@ -85,7 +94,7 @@ export class EffectsSystem {
         // Fade out the corpse over time
         let alpha = 0.8;
         const fadeInterval = setInterval(() => {
-            alpha -= 0.001;
+            alpha -= config.fadeStep;
             if (alpha <= 0) {
                 clearInterval(fadeInterval);
                 corpse.dispose();
@@ -96,7 +105,7 @@ export class EffectsSystem {
             } else {
                 corpse.material.alpha = alpha;
             }
-        }, 50);
+        }, config.fadeTime);
 
         return corpse;
     }

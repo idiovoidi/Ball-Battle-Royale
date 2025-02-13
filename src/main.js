@@ -12,6 +12,7 @@ import { HealthSystem } from './systems/HealthSystem.js';
 import { CollisionSystem } from './systems/CollisionSystem.js';
 import { EffectsSystem } from './systems/EffectsSystem.js';
 import { ExplosionSystem } from './systems/ExplosionSystem.js';
+import { GameConfig } from './config/GameConfig.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -74,15 +75,17 @@ const initGame = async function() {
     const ballSystem = new RollingBallSystem(scene, entityTracker);
     
     // Create initial balls and add health components
-    for (let i = 0; i < 10; i++) {
-        const x = (Math.random() - 0.5) * 15;
-        const z = (Math.random() - 0.5) * 15;
-        const ball = ballSystem.createRollingBall(new BABYLON.Vector3(x, 5, z));
-        // Give each ball random initial health between 75 and 125
-        healthSystem.addHealthComponent(ball, Math.floor(Math.random() * 50) + 75);
+    const config = GameConfig.BallConfig;
+    for (let i = 0; i < config.initial.count; i++) {
+        const x = (Math.random() - 0.5) * config.initial.spawnAreaSize;
+        const z = (Math.random() - 0.5) * config.initial.spawnAreaSize;
+        const ball = ballSystem.createRollingBall(new BABYLON.Vector3(x, config.initial.spawnHeight, z));
+        // Give each ball random initial health between min and max
+        const health = Math.floor(Math.random() * (config.health.max - config.health.min)) + config.health.min;
+        healthSystem.addHealthComponent(ball, health);
     }
     
-    ballSystem.startRandomImpulses(3000);
+    ballSystem.startRandomImpulses(config.movement.impulseInterval);
 
     // Show inspector in development
     sceneSystem.showInspector();
@@ -102,6 +105,7 @@ const initGame = async function() {
     window.collisionSystem = collisionSystem;
     window.effectsSystem = effectsSystem;
     window.explosionSystem = explosionSystem;
+    window.gameConfig = GameConfig;  // Add config to window for easy debugging
 };
 
 // Initialize the game
