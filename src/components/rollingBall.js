@@ -1,9 +1,9 @@
 import * as BABYLON from 'babylonjs';
 
 export class RollingBallSystem {
-    constructor(scene) {
+    constructor(scene, entityTracker) {
         this.scene = scene;
-        this.entities = [];
+        this.entityTracker = entityTracker;
         this.emotions = ['happy', 'sad', 'surprised', 'neutral'];
     }
 
@@ -164,11 +164,23 @@ export class RollingBallSystem {
                         ball.getAbsolutePosition()
                     );
                 }
+            },
+            cleanup: () => {
+                // Cleanup function for proper resource disposal
+                if (ball.physicsImpostor) {
+                    ball.physicsImpostor.dispose();
+                }
+                ball.dispose();
+                leftEye.eyeWhite.dispose();
+                leftEye.pupil.dispose();
+                rightEye.eyeWhite.dispose();
+                rightEye.pupil.dispose();
+                mouth.dispose();
             }
         };
 
-        this.entities.push(entity);
-        return entity;
+        // Register with entity tracker and add to emotion group
+        return this.entityTracker.registerEntity(entity, ['balls', `emotion_${randomEmotion}`]);
     }
 
     createInitialBalls(count = 10) {
@@ -180,12 +192,38 @@ export class RollingBallSystem {
     }
 
     addRandomImpulses() {
-        this.entities.forEach(entity => {
+        this.entityTracker.getEntitiesByGroup('balls').forEach(entity => {
             entity.addRandomImpulse();
         });
     }
 
     startRandomImpulses(interval = 3000) {
         setInterval(() => this.addRandomImpulses(), interval);
+    }
+
+    changeEmotion(entityId, newEmotion) {
+        if (!this.emotions.includes(newEmotion)) return;
+
+        const entity = this.entityTracker.getEntityById(entityId);
+        if (entity) {
+            // Remove from old emotion group
+            this.entityTracker.entities.get(entityId).cleanup();
+            
+            // Create new mouth with new emotion
+            const newMouth = this.createMouth(entity.mesh, newEmotion);
+            
+            // Update entity
+            this.entityTracker.updateEntity(entityId, {
+                mouth: newMouth,
+                emotion: newEmotion
+            });
+        }
+    }
+
+    getEmotionStats() {
+        return this.emotions.reduce((stats, emotion) => {
+            stats[emotion] = this.entityTracker.getEntitiesByGroup(`emotion_${emotion}`).length;
+            return stats;
+        }, {});
     }
 } 

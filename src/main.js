@@ -6,6 +6,7 @@ import { WallSystem } from './components/walls.js';
 import { RollingBallSystem } from './components/rollingBall.js';
 import { SceneSystem } from './systems/SceneSystem.js';
 import { CameraSystem } from './systems/CameraSystem.js';
+import { EntityTrackerSystem } from './systems/EntityTrackerSystem.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -47,12 +48,15 @@ const initGame = async function() {
     // Initialize camera
     const cameraSystem = new CameraSystem(scene);
     
+    // Initialize entity tracker
+    const entityTracker = new EntityTrackerSystem();
+    
     // Create arena walls
     const wallSystem = new WallSystem(scene);
     wallSystem.createArenaWalls();
 
     // Create rolling balls with googly eyes
-    const ballSystem = new RollingBallSystem(scene);
+    const ballSystem = new RollingBallSystem(scene, entityTracker);
     ballSystem.createInitialBalls(10);
     ballSystem.startRandomImpulses(3000);
 
@@ -73,6 +77,10 @@ const initGame = async function() {
     window.addEventListener('resize', () => {
         sceneSystem.handleResize();
     });
+
+    // For debugging - attach systems to window
+    window.entityTracker = entityTracker;
+    window.ballSystem = ballSystem;
 };
 
 // Initialize the game

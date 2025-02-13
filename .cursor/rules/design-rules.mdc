@@ -1,9 +1,5 @@
 ---
-description:
-globs:
+description: rules
+globs: 
 ---
-
-# Your rule content
-
-- You can @ files here
-- You can use markdown but dont have to
+Use ECS styled file structure
