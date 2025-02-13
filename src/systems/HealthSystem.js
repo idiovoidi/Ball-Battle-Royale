@@ -2,9 +2,10 @@ import * as BABYLON from 'babylonjs';
 import * as GUI from 'babylonjs-gui';
 
 export class HealthSystem {
-    constructor(scene, entityTracker) {
+    constructor(scene, entityTracker, explosionSystem) {
         this.scene = scene;
         this.entityTracker = entityTracker;
+        this.explosionSystem = explosionSystem;
         // Create a single shared UI texture for all health indicators
         this.advancedTexture = GUI.AdvancedDynamicTexture.CreateFullscreenUI("HealthUI");
     }
@@ -102,32 +103,8 @@ export class HealthSystem {
             this.advancedTexture.removeControl(entity.healthRect);
         }
 
-        // Create explosion particle effect
-        const explosion = new BABYLON.ParticleSystem("explosion", 2000, this.scene);
-        explosion.particleTexture = new BABYLON.Texture("textures/flare.png", this.scene);
-        explosion.emitter = entity.mesh.position;
-        explosion.minEmitBox = new BABYLON.Vector3(-0.5, -0.5, -0.5);
-        explosion.maxEmitBox = new BABYLON.Vector3(0.5, 0.5, 0.5);
-        explosion.color1 = new BABYLON.Color4(1, 0.5, 0, 1.0);
-        explosion.color2 = new BABYLON.Color4(1, 0.5, 0, 1.0);
-        explosion.colorDead = new BABYLON.Color4(0, 0, 0, 0.0);
-        explosion.minSize = 0.1;
-        explosion.maxSize = 0.5;
-        explosion.minLifeTime = 0.3;
-        explosion.maxLifeTime = 1.5;
-        explosion.emitRate = 2000;
-        explosion.gravity = new BABYLON.Vector3(0, -9.81, 0);
-        explosion.direction1 = new BABYLON.Vector3(-1, 1, -1);
-        explosion.direction2 = new BABYLON.Vector3(1, 1, 1);
-        explosion.minEmitPower = 1;
-        explosion.maxEmitPower = 3;
-        explosion.updateSpeed = 0.01;
-
-        // Start explosion and remove after animation
-        explosion.start();
-        setTimeout(() => {
-            explosion.dispose();
-        }, 2000);
+        // Create death explosion at the entity's position
+        this.explosionSystem.createDeathExplosion(entity.mesh.position);
 
         // Remove the entity
         this.entityTracker.removeEntity(entity.id);

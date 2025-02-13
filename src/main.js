@@ -11,6 +11,7 @@ import { EntityTrackerSystem } from './systems/EntityTrackerSystem.js';
 import { HealthSystem } from './systems/HealthSystem.js';
 import { CollisionSystem } from './systems/CollisionSystem.js';
 import { EffectsSystem } from './systems/EffectsSystem.js';
+import { ExplosionSystem } from './systems/ExplosionSystem.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -55,11 +56,12 @@ const initGame = async function() {
     // Initialize entity tracker
     const entityTracker = new EntityTrackerSystem();
     
-    // Initialize health system
-    const healthSystem = new HealthSystem(scene, entityTracker);
-
-    // Initialize effects system
+    // Initialize effects systems
     const effectsSystem = new EffectsSystem(scene);
+    const explosionSystem = new ExplosionSystem(scene);
+
+    // Initialize health system
+    const healthSystem = new HealthSystem(scene, entityTracker, explosionSystem);
 
     // Initialize collision system
     const collisionSystem = new CollisionSystem(scene, entityTracker, healthSystem, effectsSystem);
@@ -99,6 +101,7 @@ const initGame = async function() {
     window.healthSystem = healthSystem;
     window.collisionSystem = collisionSystem;
     window.effectsSystem = effectsSystem;
+    window.explosionSystem = explosionSystem;
 };
 
 // Initialize the game
