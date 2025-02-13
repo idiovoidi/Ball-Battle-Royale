@@ -85,7 +85,8 @@ const initGame = async function() {
         healthSystem.addHealthComponent(ball, health);
     }
     
-    ballSystem.startRandomImpulses(config.movement.impulseInterval);
+    // Start the AI behavior system
+    ballSystem.startBehaviorSystem();
 
     // Show inspector in development
     sceneSystem.showInspector();
@@ -98,14 +99,16 @@ const initGame = async function() {
         sceneSystem.handleResize();
     });
 
-    // For debugging - attach systems to window
-    window.entityTracker = entityTracker;
-    window.ballSystem = ballSystem;
-    window.healthSystem = healthSystem;
-    window.collisionSystem = collisionSystem;
-    window.effectsSystem = effectsSystem;
-    window.explosionSystem = explosionSystem;
-    window.gameConfig = GameConfig;  // Add config to window for easy debugging
+    // Return systems for cleanup
+    return {
+        sceneSystem,
+        ballSystem,
+        wallSystem,
+        healthSystem,
+        collisionSystem,
+        effectsSystem,
+        explosionSystem
+    };
 };
 
 // Initialize the game
