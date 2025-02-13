@@ -2,6 +2,7 @@ import * as BABYLON from 'babylonjs';
 import 'babylonjs-loaders';
 import { Inspector } from 'babylonjs-inspector';
 import * as CANNON from 'cannon-es';
+import { WallSystem } from './src/components/walls';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -70,32 +71,9 @@ const createScene = async function() {
         { mass: 0, restitution: 0.9, friction: 0.5 }
     );
 
-    // Add arena walls
-    const wallMaterial = new BABYLON.StandardMaterial('wallMat', scene);
-    wallMaterial.diffuseColor = new BABYLON.Color3(0.5, 0.5, 0.5);
-    wallMaterial.alpha = 0.3;
-
-    const createWall = (position, rotation) => {
-        const wall = BABYLON.MeshBuilder.CreateBox('wall', {
-            width: 20,
-            height: 2,
-            depth: 0.3
-        }, scene);
-        wall.position = position;
-        wall.rotation = rotation;
-        wall.material = wallMaterial;
-        wall.physicsImpostor = new BABYLON.PhysicsImpostor(
-            wall,
-            BABYLON.PhysicsImpostor.BoxImpostor,
-            { mass: 0, restitution: 0.9, friction: 0.5 }
-        );
-    };
-
-    // Create four walls
-    createWall(new BABYLON.Vector3(0, 1, 10), BABYLON.Vector3.Zero());
-    createWall(new BABYLON.Vector3(0, 1, -10), BABYLON.Vector3.Zero());
-    createWall(new BABYLON.Vector3(10, 1, 0), new BABYLON.Vector3(0, Math.PI/2, 0));
-    createWall(new BABYLON.Vector3(-10, 1, 0), new BABYLON.Vector3(0, Math.PI/2, 0));
+    // Create arena walls using the WallSystem
+    const wallSystem = new WallSystem(scene);
+    wallSystem.createArenaWalls();
 
     // Entity creation function
     const createRollingEntity = (position) => {
