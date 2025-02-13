@@ -1,11 +1,13 @@
 import * as BABYLON from 'babylonjs';
 import * as CANNON from 'cannon-es';
+import { GroundTexture } from '../components/textures/GroundTexture.js';
 
 export class SceneSystem {
     constructor(engine) {
         this.engine = engine;
         this.scene = this.createScene();
         this.setupPhysics();
+        this.groundTexture = new GroundTexture(this.scene);
         this.setupGround();
         this.setupLighting();
     }
@@ -39,14 +41,20 @@ export class SceneSystem {
         const ground = BABYLON.MeshBuilder.CreateGround('ground', {
             width: 20,
             height: 20,
-            subdivisions: 1
+            subdivisions: 20  // Increased for better texture detail
         }, this.scene);
         
-        // Add material to ground
+        // Create and configure ground material
         const groundMaterial = new BABYLON.StandardMaterial('groundMat', this.scene);
-        groundMaterial.diffuseColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+        groundMaterial.diffuseTexture = this.groundTexture.getProceduralTexture();
+        groundMaterial.bumpTexture = this.groundTexture.getProceduralTexture();
+        groundMaterial.bumpTexture.level = 0.4; // Increased bump for wood grain
+        groundMaterial.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05); // Less specular for wood
+        groundMaterial.specularPower = 64; // Sharper specular highlights
+        groundMaterial.emissiveColor = new BABYLON.Color3(0.02, 0.01, 0); // Subtle warm glow
         ground.material = groundMaterial;
         
+        // Add physics
         ground.physicsImpostor = new BABYLON.PhysicsImpostor(
             ground,
             BABYLON.PhysicsImpostor.BoxImpostor,
@@ -86,5 +94,11 @@ export class SceneSystem {
 
     getScene() {
         return this.scene;
+    }
+
+    dispose() {
+        if (this.groundTexture) {
+            this.groundTexture.dispose();
+        }
     }
 } 
