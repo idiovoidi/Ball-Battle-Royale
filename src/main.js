@@ -1,5 +1,6 @@
 import * as BABYLON from 'babylonjs';
 import 'babylonjs-loaders';
+import * as GUI from 'babylonjs-gui';
 import { Inspector } from 'babylonjs-inspector';
 import * as CANNON from 'cannon-es';
 import { WallSystem } from './components/walls.js';
@@ -7,6 +8,7 @@ import { RollingBallSystem } from './components/rollingBall.js';
 import { SceneSystem } from './systems/SceneSystem.js';
 import { CameraSystem } from './systems/CameraSystem.js';
 import { EntityTrackerSystem } from './systems/EntityTrackerSystem.js';
+import { HealthSystem } from './systems/HealthSystem.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -51,13 +53,25 @@ const initGame = async function() {
     // Initialize entity tracker
     const entityTracker = new EntityTrackerSystem();
     
+    // Initialize health system
+    const healthSystem = new HealthSystem(scene, entityTracker);
+    
     // Create arena walls
     const wallSystem = new WallSystem(scene);
     wallSystem.createArenaWalls();
 
     // Create rolling balls with googly eyes
     const ballSystem = new RollingBallSystem(scene, entityTracker);
-    ballSystem.createInitialBalls(10);
+    
+    // Create initial balls and add health components
+    for (let i = 0; i < 10; i++) {
+        const x = (Math.random() - 0.5) * 15;
+        const z = (Math.random() - 0.5) * 15;
+        const ball = ballSystem.createRollingBall(new BABYLON.Vector3(x, 5, z));
+        // Give each ball random initial health between 75 and 125
+        healthSystem.addHealthComponent(ball, Math.floor(Math.random() * 50) + 75);
+    }
+    
     ballSystem.startRandomImpulses(3000);
 
     // Add some camera effects when balls collide
@@ -81,6 +95,7 @@ const initGame = async function() {
     // For debugging - attach systems to window
     window.entityTracker = entityTracker;
     window.ballSystem = ballSystem;
+    window.healthSystem = healthSystem;
 };
 
 // Initialize the game
