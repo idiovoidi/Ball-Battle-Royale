@@ -6,6 +6,14 @@ export class BallModel {
         this.scene = scene;
         this.emotions = ['happy', 'sad', 'surprised', 'neutral'];
         this.deathEffects = new DeathEffects(scene);
+        this.activeEntities = new Set();
+        this.disposables = new Set();
+
+        // Bind the cleanup method to use in observers
+        this._handleSceneDispose = this._handleSceneDispose.bind(this);
+
+        // Add scene observer for cleanup
+        this.scene.onDisposeObservable.add(this._handleSceneDispose);
     }
 
     createEye(parent, offsetX, offsetZ) {
@@ -66,6 +74,12 @@ export class BallModel {
 
         // Connect the joint between the two physics impostors
         eyeWhite.physicsImpostor.addJoint(pupil.physicsImpostor, joint);
+
+        // Track disposables
+        this.disposables.add(whiteMaterial);
+        this.disposables.add(blackMaterial);
+        this.disposables.add(eyeWhite);
+        this.disposables.add(pupil);
 
         return { eyeWhite, pupil };
     }
@@ -142,6 +156,10 @@ export class BallModel {
         const randomEmotion = this.emotions[Math.floor(Math.random() * this.emotions.length)];
         const mouth = this.createMouth(ball, randomEmotion);
 
+        // Track the entity
+        this.activeEntities.add(ball.id);
+        this.disposables.add(material);
+
         return {
             eyes: [leftEye, rightEye],
             mouth,
@@ -197,8 +215,50 @@ export class BallModel {
                     entity.mesh.physicsImpostor = null;
                     impostor.dispose();
                 }
+                if (entity.mesh.material) {
+                    entity.mesh.material.dispose();
+                }
                 entity.mesh.dispose();
             }
         }
+
+        // Remove from active entities
+        if (entity.id) {
+            this.activeEntities.delete(entity.id);
+        }
+    }
+
+    _handleSceneDispose() {
+        // Clean up all active entities
+        for (const entityId of this.activeEntities) {
+            this.cleanup({ id: entityId }, false);
+        }
+
+        // Dispose of all tracked disposables
+        for (const disposable of this.disposables) {
+            if (disposable && !disposable.isDisposed()) {
+                disposable.dispose();
+            }
+        }
+
+        // Clear collections
+        this.activeEntities.clear();
+        this.disposables.clear();
+
+        // Clean up death effects
+        if (this.deathEffects) {
+            this.deathEffects.cleanup();
+        }
+
+        // Remove scene observer
+        if (this.scene) {
+            this.scene.onDisposeObservable.removeCallback(this._handleSceneDispose);
+        }
+    }
+
+    dispose() {
+        this._handleSceneDispose();
+        this.scene = null;
+        this.deathEffects = null;
     }
 } 
