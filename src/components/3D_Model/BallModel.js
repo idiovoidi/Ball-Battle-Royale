@@ -38,7 +38,13 @@ export class BallModel {
         eyeWhite.position = new BABYLON.Vector3(offsetX, 0.3, offsetZ);
         pupil.position = new BABYLON.Vector3(0, 0.1, 0);
 
-        // Add physics to make the pupil wobble
+        // Add physics to eye white and pupil
+        eyeWhite.physicsImpostor = new BABYLON.PhysicsImpostor(
+            eyeWhite,
+            BABYLON.PhysicsImpostor.SphereImpostor,
+            { mass: 0, friction: 0.5, restitution: 0.5 }
+        );
+
         pupil.physicsImpostor = new BABYLON.PhysicsImpostor(
             pupil,
             BABYLON.PhysicsImpostor.SphereImpostor,
@@ -46,7 +52,7 @@ export class BallModel {
         );
 
         // Add a joint to keep the pupil within the eye white
-        new BABYLON.PhysicsJoint(
+        const joint = new BABYLON.PhysicsJoint(
             BABYLON.PhysicsJoint.BallAndSocketJoint, {
                 mainPivot: new BABYLON.Vector3(0, 0, 0),
                 connectedPivot: new BABYLON.Vector3(0, 0, 0),
@@ -57,6 +63,9 @@ export class BallModel {
                 }
             }
         );
+
+        // Connect the joint between the two physics impostors
+        eyeWhite.physicsImpostor.addJoint(pupil.physicsImpostor, joint);
 
         return { eyeWhite, pupil };
     }
@@ -161,17 +170,34 @@ export class BallModel {
         if (shouldShatter) {
             this.deathEffects.createShatterEffect(entity);
         } else {
-            if (entity.mesh) {
-                entity.mesh.dispose();
-            }
             if (entity.eyes) {
                 entity.eyes.forEach(eye => {
-                    eye.eyeWhite.dispose();
-                    eye.pupil.dispose();
+                    // Clean up physics impostor before disposing meshes
+                    if (eye.pupil && eye.pupil.physicsImpostor) {
+                        const impostor = eye.pupil.physicsImpostor;
+                        eye.pupil.physicsImpostor = null;
+                        impostor.dispose();
+                    }
+                    if (eye.eyeWhite && eye.eyeWhite.physicsImpostor) {
+                        const impostor = eye.eyeWhite.physicsImpostor;
+                        eye.eyeWhite.physicsImpostor = null;
+                        impostor.dispose();
+                    }
+                    // Now dispose of the meshes
+                    if (eye.eyeWhite) eye.eyeWhite.dispose();
+                    if (eye.pupil) eye.pupil.dispose();
                 });
             }
             if (entity.mouth) {
                 entity.mouth.dispose();
+            }
+            if (entity.mesh) {
+                if (entity.mesh.physicsImpostor) {
+                    const impostor = entity.mesh.physicsImpostor;
+                    entity.mesh.physicsImpostor = null;
+                    impostor.dispose();
+                }
+                entity.mesh.dispose();
             }
         }
     }
