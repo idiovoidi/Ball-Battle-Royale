@@ -1,5 +1,6 @@
 import * as BABYLON from 'babylonjs';
 import { DeathEffects } from './DeathEffects.js';
+import { withErrorHandling, withEntityValidation, withSceneValidation, withSafeDisposal, withResourceTracking } from '../../utils/Decorators.js';
 
 export class BallModel {
     constructor(scene) {
@@ -9,8 +10,38 @@ export class BallModel {
         this.activeEntities = new Set();
         this.disposables = new Set();
 
-        // Bind the cleanup method to use in observers
-        this._handleSceneDispose = this._handleSceneDispose.bind(this);
+        // Bind methods and wrap them with higher-order functions
+        this._handleSceneDispose = withSafeDisposal(
+            withErrorHandling(this._handleSceneDispose.bind(this), '_handleSceneDispose'),
+            '_handleSceneDispose'
+        );
+
+        this.createEye = withResourceTracking(
+            withSceneValidation(this.createEye.bind(this), 'createEye'),
+            'createEye'
+        );
+
+        this.createMouth = withResourceTracking(
+            withSceneValidation(this.createMouth.bind(this), 'createMouth'),
+            'createMouth'
+        );
+
+        this.applyVisuals = withErrorHandling(
+            withSceneValidation(this.applyVisuals.bind(this), 'applyVisuals'),
+            'applyVisuals'
+        );
+
+        this.changeEmotion = withErrorHandling(
+            withEntityValidation(this.changeEmotion.bind(this), 'changeEmotion'),
+            'changeEmotion'
+        );
+
+        this.cleanup = withErrorHandling(
+            withEntityValidation(this.cleanup.bind(this), 'cleanup'),
+            'cleanup'
+        );
+
+        this.dispose = withSafeDisposal(this.dispose.bind(this), 'dispose');
 
         // Add scene observer for cleanup
         this.scene.onDisposeObservable.add(this._handleSceneDispose);
@@ -184,60 +215,31 @@ export class BallModel {
         };
     }
 
-    cleanup(entity, shouldShatter = false) {
-        if (shouldShatter) {
-            this.deathEffects.createShatterEffect(entity);
-        } else {
-            if (entity.eyes) {
-                entity.eyes.forEach(eye => {
-                    // Clean up physics impostor before disposing meshes
-                    if (eye.pupil && eye.pupil.physicsImpostor) {
-                        const impostor = eye.pupil.physicsImpostor;
-                        eye.pupil.physicsImpostor = null;
-                        impostor.dispose();
-                    }
-                    if (eye.eyeWhite && eye.eyeWhite.physicsImpostor) {
-                        const impostor = eye.eyeWhite.physicsImpostor;
-                        eye.eyeWhite.physicsImpostor = null;
-                        impostor.dispose();
-                    }
-                    // Now dispose of the meshes
-                    if (eye.eyeWhite) eye.eyeWhite.dispose();
-                    if (eye.pupil) eye.pupil.dispose();
-                });
-            }
-            if (entity.mouth) {
-                entity.mouth.dispose();
-            }
-            if (entity.mesh) {
-                if (entity.mesh.physicsImpostor) {
-                    const impostor = entity.mesh.physicsImpostor;
-                    entity.mesh.physicsImpostor = null;
-                    impostor.dispose();
-                }
-                if (entity.mesh.material) {
-                    entity.mesh.material.dispose();
-                }
-                entity.mesh.dispose();
-            }
-        }
-
-        // Remove from active entities
-        if (entity.id) {
-            this.activeEntities.delete(entity.id);
-        }
-    }
-
     _handleSceneDispose() {
-        // Clean up all active entities
-        for (const entityId of this.activeEntities) {
-            this.cleanup({ id: entityId }, false);
+        // Clean up all active entities first
+        const activeEntitiesCopy = [...this.activeEntities];
+        for (const entityId of activeEntitiesCopy) {
+            try {
+                this.cleanup({ id: entityId }, false);
+            } catch (error) {
+                console.warn(`Failed to cleanup entity ${entityId}:`, error);
+            }
         }
 
         // Dispose of all tracked disposables
-        for (const disposable of this.disposables) {
-            if (disposable && !disposable.isDisposed()) {
-                disposable.dispose();
+        const disposablesCopy = [...this.disposables];
+        for (const disposable of disposablesCopy) {
+            try {
+                if (disposable && !disposable.isDisposed()) {
+                    if (disposable.physicsImpostor) {
+                        const impostor = disposable.physicsImpostor;
+                        disposable.physicsImpostor = null;
+                        impostor.dispose();
+                    }
+                    disposable.dispose();
+                }
+            } catch (error) {
+                console.warn('Failed to dispose resource:', error);
             }
         }
 
@@ -247,18 +249,110 @@ export class BallModel {
 
         // Clean up death effects
         if (this.deathEffects) {
-            this.deathEffects.cleanup();
+            try {
+                this.deathEffects.cleanup();
+            } catch (error) {
+                console.warn('Failed to cleanup death effects:', error);
+            }
         }
 
         // Remove scene observer
         if (this.scene) {
-            this.scene.onDisposeObservable.removeCallback(this._handleSceneDispose);
+            try {
+                this.scene.onDisposeObservable.removeCallback(this._handleSceneDispose);
+            } catch (error) {
+                console.warn('Failed to remove scene observer:', error);
+            }
         }
     }
 
     dispose() {
-        this._handleSceneDispose();
-        this.scene = null;
-        this.deathEffects = null;
+        try {
+            this._handleSceneDispose();
+        } catch (error) {
+            console.warn('Error during disposal:', error);
+        } finally {
+            // Ensure these are always nullified
+            this.scene = null;
+            this.deathEffects = null;
+            this.activeEntities = null;
+            this.disposables = null;
+        }
+    }
+
+    cleanup(entity, shouldShatter = false) {
+        if (!entity) return;
+
+        try {
+            if (shouldShatter && this.deathEffects) {
+                this.deathEffects.createShatterEffect(entity);
+            } else {
+                if (entity.eyes) {
+                    entity.eyes.forEach(eye => {
+                        try {
+                            // Clean up physics impostor before disposing meshes
+                            if (eye.pupil && eye.pupil.physicsImpostor) {
+                                const impostor = eye.pupil.physicsImpostor;
+                                eye.pupil.physicsImpostor = null;
+                                impostor.dispose();
+                            }
+                            if (eye.eyeWhite && eye.eyeWhite.physicsImpostor) {
+                                const impostor = eye.eyeWhite.physicsImpostor;
+                                eye.eyeWhite.physicsImpostor = null;
+                                impostor.dispose();
+                            }
+
+                            // Dispose materials
+                            if (eye.eyeWhite && eye.eyeWhite.material) {
+                                eye.eyeWhite.material.dispose();
+                            }
+                            if (eye.pupil && eye.pupil.material) {
+                                eye.pupil.material.dispose();
+                            }
+
+                            // Now dispose of the meshes
+                            if (eye.eyeWhite) eye.eyeWhite.dispose();
+                            if (eye.pupil) eye.pupil.dispose();
+                        } catch (error) {
+                            console.warn('Failed to cleanup eye:', error);
+                        }
+                    });
+                }
+
+                if (entity.mouth) {
+                    try {
+                        if (entity.mouth.material) {
+                            entity.mouth.material.dispose();
+                        }
+                        entity.mouth.dispose();
+                    } catch (error) {
+                        console.warn('Failed to cleanup mouth:', error);
+                    }
+                }
+
+                if (entity.mesh) {
+                    try {
+                        if (entity.mesh.physicsImpostor) {
+                            const impostor = entity.mesh.physicsImpostor;
+                            entity.mesh.physicsImpostor = null;
+                            impostor.dispose();
+                        }
+                        if (entity.mesh.material) {
+                            entity.mesh.material.dispose();
+                        }
+                        entity.mesh.dispose();
+                    } catch (error) {
+                        console.warn('Failed to cleanup mesh:', error);
+                    }
+                }
+            }
+
+            // Remove from active entities
+            if (entity.id) {
+                this.activeEntities.delete(entity.id);
+            }
+        } catch (error) {
+            console.warn('Error during cleanup:', error);
+        }
     }
 } 

@@ -4,7 +4,7 @@ import { WallTexture } from './textures/WallTexture.js';
 export class WallSystem {
     constructor(scene) {
         this.scene = scene;
-        this.wallHeight = 5; // Increased height from 2 to 5
+        this.wallHeight = 35; // Increased height from 2 to 5
         this.wallTexture = new WallTexture(scene);
         this.wallMaterial = this.createWallMaterial();
     }

@@ -1,4 +1,5 @@
 import * as BABYLON from 'babylonjs';
+import { withErrorHandling, withEntityValidation } from '../utils/Decorators.js';
 
 // Fuzzy set membership functions
 class FuzzySet {
@@ -113,8 +114,62 @@ export class BallBehavior {
     constructor(config) {
         this.config = config;
         this.behaviors = ['tactical', 'aggressive', 'defensive', 'opportunist'];
-        this.actions = this.initializeActions();
         this.activeEntities = new Set();
+        this.observers = [];
+
+        // Bind methods and wrap them with higher-order functions
+        this.initializeActions = withErrorHandling(
+            this.initializeActions.bind(this),
+            'initializeActions'
+        );
+
+        this.evaluateState = withErrorHandling(
+            withEntityValidation(this.evaluateState.bind(this), 'evaluateState'),
+            'evaluateState'
+        );
+
+        this.findNearestTarget = withErrorHandling(
+            this.findNearestTarget.bind(this),
+            'findNearestTarget'
+        );
+
+        this.planActions = withErrorHandling(
+            this.planActions.bind(this),
+            'planActions'
+        );
+
+        this.updateBallBehavior = withErrorHandling(
+            withEntityValidation(this.updateBallBehavior.bind(this), 'updateBallBehavior'),
+            'updateBallBehavior'
+        );
+
+        this.cleanupEntity = withErrorHandling(
+            this.cleanupEntity.bind(this),
+            'cleanupEntity'
+        );
+
+        this.dispose = withErrorHandling(
+            this.dispose.bind(this),
+            'dispose'
+        );
+
+        this.addObserver = withErrorHandling(
+            this.addObserver.bind(this),
+            'addObserver'
+        );
+
+        this.isValidEntity = withErrorHandling(
+            this.isValidEntity.bind(this),
+            'isValidEntity'
+        );
+
+        this.getRandomBehavior = withErrorHandling(
+            this.getRandomBehavior.bind(this),
+            'getRandomBehavior'
+        );
+
+        // Initialize actions
+        this.actions = this.initializeActions();
     }
 
     initializeActions() {
@@ -258,6 +313,10 @@ export class BallBehavior {
     }
 
     updateBallBehavior(entity, entityTracker) {
+        if (!entity || !entity.mesh || entity.mesh.isDisposed()) {
+            return;
+        }
+
         const now = Date.now();
         if (now - entity.state.lastBehaviorUpdate < entity.state.behaviorUpdateInterval) {
             return;
@@ -272,7 +331,7 @@ export class BallBehavior {
         const actions = this.planActions(state, entity);
         let impulse = new BABYLON.Vector3(0, 0, 0);
 
-        if (actions.length > 0 && nearestTarget) {
+        if (actions.length > 0 && nearestTarget && nearestTarget.mesh && !nearestTarget.mesh.isDisposed()) {
             const action = actions[0];
             impulse = action.execute(entity, nearestTarget, entityTracker);
             entity.state.lastAction = action.name;
@@ -286,7 +345,7 @@ export class BallBehavior {
             );
             
             // Consider current velocity for smoother wandering
-            if (entity.velocity) {
+            if (entity.velocity && entity.mesh) {
                 const currentDir = entity.velocity.normalize();
                 const blendedDir = BABYLON.Vector3.Lerp(currentDir, wanderDir, 0.3);
                 impulse = blendedDir.normalize().scale(this.config.movement.impulseStrength * 0.3);
@@ -295,21 +354,65 @@ export class BallBehavior {
             }
         }
 
-        if (impulse.length() > 0) {
-            entity.addImpulse(impulse);
+        if (impulse.length() > 0 && entity.addImpulse) {
+            try {
+                entity.addImpulse(impulse);
+            } catch (error) {
+                console.warn('Failed to apply impulse:', error);
+            }
         }
     }
 
     cleanupEntity(entityId) {
+        if (!entityId) return;
+        
         // Remove from active entities tracking
         this.activeEntities.delete(entityId);
+
+        // Clear any entity-specific observers
+        this.observers = this.observers.filter(observer => {
+            if (observer.entityId === entityId) {
+                observer.observer.remove();
+                return false;
+            }
+            return true;
+        });
     }
 
     dispose() {
         // Clear all active entities
         this.activeEntities.clear();
+
+        // Remove all observers
+        this.observers.forEach(observer => {
+            if (observer && observer.observer) {
+                observer.observer.remove();
+            }
+        });
+        this.observers = [];
+
         // Clear action references
         this.actions = null;
+        this.config = null;
+    }
+
+    // Helper method to safely add observers
+    addObserver(observer, entityId) {
+        if (observer) {
+            this.observers.push({
+                observer,
+                entityId
+            });
+        }
+    }
+
+    // Helper method to check if an entity is valid
+    isValidEntity(entity) {
+        return entity && 
+               entity.mesh && 
+               !entity.mesh.isDisposed() && 
+               entity.id && 
+               this.activeEntities.has(entity.id);
     }
 
     getRandomBehavior() {
