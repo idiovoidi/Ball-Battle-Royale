@@ -13,6 +13,7 @@ import { CollisionSystem } from './systems/CollisionSystem.js';
 import { EffectsSystem } from './systems/EffectsSystem.js';
 import { ExplosionSystem } from './systems/ExplosionSystem.js';
 import { GameConfig } from './config/GameConfig.js';
+import { StadiumLights } from './components/lighting/StadiumLights.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
@@ -51,6 +52,10 @@ const initGame = async function() {
     const sceneSystem = new SceneSystem(engine);
     const scene = sceneSystem.getScene();
     
+    // Initialize lighting
+    const lights = new StadiumLights(scene);
+    lights.createLights();
+
     // Initialize camera
     const cameraSystem = new CameraSystem(scene);
     
