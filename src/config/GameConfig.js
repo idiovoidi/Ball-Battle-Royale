@@ -134,5 +134,34 @@ export const GameConfig = {
             height: 5,
             thickness: 1
         }
+    },
+
+    // Match System Configuration
+    MatchConfig: {
+        entities: {
+            count: 20,
+            spawnPattern: 'random', // 'random', 'circle', 'grid'
+            healthRange: { min: 200, max: 800 }
+        },
+        arena: {
+            type: 'circular', // 'circular', 'polygonal', 'irregular'
+            size: 20,
+            obstacles: []
+        },
+        rules: {
+            timeLimit: 300000, // 5 minutes in ms
+            eliminationMode: 'health', // 'health', 'boundary', 'hybrid'
+            winCondition: 'last_standing' // 'last_standing', 'time_limit'
+        },
+        spectator: {
+            defaultCamera: 'overview',
+            replayBuffer: 30000, // 30 seconds
+            highlightThreshold: 50 // damage threshold for highlights
+        },
+        phases: {
+            spawningTimeout: 10000, // 10 seconds max for spawning phase
+            endgameThreshold: 0.1, // 10% of entities remaining triggers endgame
+            combatMinDuration: 30000 // minimum 30 seconds in combat before endgame
+        }
     }
 }; 
