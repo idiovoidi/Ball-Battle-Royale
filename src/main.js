@@ -14,54 +14,26 @@ import { EffectsSystem } from './systems/EffectsSystem.js';
 import { ExplosionSystem } from './systems/ExplosionSystem.js';
 import { GameConfig } from './config/GameConfig.js';
 import { StadiumLights } from './components/lighting/StadiumLights.js';
+import { MatchSystemIntegration } from './systems/MatchSystemIntegration.js';
 
 const canvas = document.getElementById('renderCanvas');
 const engine = new BABYLON.Engine(canvas);
 
-// ECS Components
-class PhysicsComponent {
-    constructor(mass, radius) {
-        this.mass = mass;
-        this.radius = radius;
-        this.body = null;
-    }
-}
-
-class RenderComponent {
-    constructor(mesh) {
-        this.mesh = mesh;
-    }
-}
-
-class Entity {
-    constructor() {
-        this.components = new Map();
-    }
-
-    addComponent(componentName, component) {
-        this.components.set(componentName, component);
-    }
-
-    getComponent(componentName) {
-        return this.components.get(componentName);
-    }
-}
-
-const initGame = async function() {
+const initGame = async function () {
     // Initialize core systems
     const sceneSystem = new SceneSystem(engine);
     const scene = sceneSystem.getScene();
-    
+
     // Initialize lighting
     const lights = new StadiumLights(scene);
     lights.createLights();
 
     // Initialize camera
     const cameraSystem = new CameraSystem(scene);
-    
+
     // Initialize entity tracker
     const entityTracker = new EntityTrackerSystem();
-    
+
     // Initialize effects systems
     const effectsSystem = new EffectsSystem(scene);
     const explosionSystem = new ExplosionSystem(scene);
@@ -71,40 +43,41 @@ const initGame = async function() {
 
     // Initialize collision system
     const collisionSystem = new CollisionSystem(scene, entityTracker, healthSystem, effectsSystem);
-    
+
     // Create arena walls
     const wallSystem = new WallSystem(scene);
     wallSystem.createArenaWalls();
 
-    // Create rolling balls with googly eyes
+    // Create rolling balls system
     const ballSystem = new RollingBallSystem(scene, entityTracker);
-    
-    // Create initial balls and add health components
-    const config = GameConfig.BallConfig;
-    for (let i = 0; i < config.initial.count; i++) {
-        const x = (Math.random() - 0.5) * config.initial.spawnAreaSize;
-        const z = (Math.random() - 0.5) * config.initial.spawnAreaSize;
-        const ball = ballSystem.createRollingBall(new BABYLON.Vector3(x, config.initial.spawnHeight, z));
-        // Give each ball random initial health between min and max
-        const health = Math.floor(Math.random() * (config.health.max - config.health.min)) + config.health.min;
-        healthSystem.addHealthComponent(ball, health);
-    }
-    
+
+    // Initialize Match Integration
+    const matchIntegration = new MatchSystemIntegration(
+        scene,
+        entityTracker,
+        healthSystem,
+        collisionSystem,
+        ballSystem,
+        cameraSystem
+    );
+
     // Start the AI behavior system
     ballSystem.startBehaviorSystem();
 
     // Show inspector in development
-    sceneSystem.showInspector();
+    // sceneSystem.showInspector();
 
     // Start render loop
-    sceneSystem.startRenderLoop();
+    engine.runRenderLoop(() => {
+        scene.render();
+        matchIntegration.update();
+    });
 
     // Handle window resize
     window.addEventListener('resize', () => {
         sceneSystem.handleResize();
     });
 
-    // Return systems for cleanup
     return {
         sceneSystem,
         ballSystem,
@@ -112,7 +85,8 @@ const initGame = async function() {
         healthSystem,
         collisionSystem,
         effectsSystem,
-        explosionSystem
+        explosionSystem,
+        matchIntegration
     };
 };
 

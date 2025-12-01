@@ -1,29 +1,38 @@
 /**
- * MatchSystemIntegration - Example integration of MatchSystem with existing game systems
- * 
- * This file demonstrates how to integrate the MatchSystem with the existing
- * EntityTrackerSystem, HealthSystem, and other game systems for battle royale functionality.
+ * MatchSystemIntegration - Integration of MatchSystem with game systems
  */
 
 import { MatchSystem } from './MatchSystem.js';
 import { GameConfig } from '../config/GameConfig.js';
+import { PlayerController } from '../components/PlayerController.js';
+import { GameUI } from '../components/GameUI.js';
+import * as BABYLON from 'babylonjs';
 
 export class MatchSystemIntegration {
-    constructor(entityTracker, healthSystem, collisionSystem, ballSystem) {
+    constructor(scene, entityTracker, healthSystem, collisionSystem, ballSystem, cameraSystem) {
+        this.scene = scene;
         this.entityTracker = entityTracker;
         this.healthSystem = healthSystem;
         this.collisionSystem = collisionSystem;
         this.ballSystem = ballSystem;
-        
+        this.cameraSystem = cameraSystem;
+
+        // Initialize UI
+        this.ui = new GameUI(scene);
+        this.ui.onStartGame = () => this.startBattleRoyaleMatch();
+        this.ui.onRestartGame = () => this.startBattleRoyaleMatch();
+
         // Initialize MatchSystem with default configuration
         this.matchSystem = new MatchSystem(entityTracker, healthSystem);
         this.matchSystem.setMatchConfig(GameConfig.MatchConfig);
-        
+
         // Bind event handlers
         this.setupEventHandlers();
-        
+
         // Track match state
         this.isMatchActive = false;
+        this.playerController = null;
+        this.playerId = null;
     }
 
     /**
@@ -61,21 +70,24 @@ export class MatchSystemIntegration {
         try {
             // Merge custom config with defaults
             const matchConfig = { ...GameConfig.MatchConfig, ...customConfig };
-            
+
             // Clear existing entities if any
             this.clearExistingEntities();
-            
+
             // Start the match
             const success = this.matchSystem.startMatch(matchConfig);
             if (success) {
                 this.isMatchActive = true;
-                
+
                 // Spawn entities for the match
                 this.spawnMatchEntities();
-                
+
+                // Switch UI to HUD
+                this.ui.showScreen('hud');
+
                 console.log('Battle Royale match started with', matchConfig.entities.count, 'entities');
             }
-            
+
             return success;
         } catch (error) {
             console.error('Failed to start battle royale match:', error);
@@ -94,12 +106,12 @@ export class MatchSystemIntegration {
 
         const activeEntities = this.getActiveEntities();
         const winner = activeEntities.length === 1 ? activeEntities[0] : null;
-        
+
         const success = this.matchSystem.endMatch(winner);
         if (success) {
             this.isMatchActive = false;
         }
-        
+
         return success;
     }
 
@@ -109,6 +121,19 @@ export class MatchSystemIntegration {
     update() {
         if (this.isMatchActive) {
             this.matchSystem.update();
+
+            // Update HUD
+            const stats = this.matchSystem.getMatchStats();
+            this.ui.updateHUD(stats.activeEntities, stats.matchDuration);
+
+            // Check if player fell off
+            if (this.playerId) {
+                const playerEntity = this.entityTracker.getEntityById(this.playerId);
+                if (playerEntity && playerEntity.mesh && playerEntity.mesh.position.y < -10) {
+                    // Kill player if they fall
+                    this.healthSystem.applyDamage(playerEntity, 9999);
+                }
+            }
         }
     }
 
@@ -153,6 +178,12 @@ export class MatchSystemIntegration {
             }
             this.entityTracker.removeEntity(entity.id);
         });
+
+        if (this.playerController) {
+            this.playerController.dispose();
+            this.playerController = null;
+        }
+        this.playerId = null;
     }
 
     /**
@@ -165,16 +196,45 @@ export class MatchSystemIntegration {
         const spawnPattern = config.entities.spawnPattern;
         const healthRange = config.entities.healthRange || { min: 200, max: 800 };
 
-        for (let i = 0; i < spawnCount; i++) {
-            const position = this.calculateSpawnPosition(i, spawnCount, spawnPattern);
+        // Spawn Player
+        const playerPos = new BABYLON.Vector3(0, 4, 0); // Center spawn for player
+        const playerBall = this.ballSystem.createRollingBall(playerPos, 'player'); // Special behavior tag
+        this.healthSystem.addHealthComponent(playerBall, 1000); // Player gets good health
+        this.playerId = playerBall.id;
+
+        // Setup Player Controller
+        // Assuming CameraSystem has a camera we can use
+        // We might need to access the camera from the scene if CameraSystem doesn't expose it easily
+        const camera = this.scene.activeCamera;
+        this.playerController = new PlayerController(this.scene, playerBall, camera);
+
+        // Make camera follow player
+        if (camera) {
+            camera.lockedTarget = playerBall.mesh;
+        }
+
+        this.matchSystem.state.participants.push({
+            id: playerBall.id,
+            spawnedAt: Date.now(),
+            initialHealth: 1000
+        });
+
+        // Spawn AI
+        for (let i = 1; i < spawnCount; i++) {
+            let position = this.calculateSpawnPosition(i, spawnCount, spawnPattern);
+            // Ensure not too close to player
+            while (BABYLON.Vector3.Distance(position, playerPos) < 5) {
+                position = this.calculateSpawnPosition(i + Math.floor(Math.random() * 10), spawnCount, spawnPattern);
+            }
+
             const ball = this.ballSystem.createRollingBall(position);
-            
+
             // Set random health within range
             const health = Math.floor(
                 Math.random() * (healthRange.max - healthRange.min) + healthRange.min
             );
             this.healthSystem.addHealthComponent(ball, health);
-            
+
             // Add to match participants
             this.matchSystem.state.participants.push({
                 id: ball.id,
@@ -183,7 +243,7 @@ export class MatchSystemIntegration {
             });
         }
 
-        console.log(`Spawned ${spawnCount} entities for battle royale match`);
+        console.log(`Spawned ${spawnCount} entities (1 Player + ${spawnCount - 1} AI)`);
     }
 
     /**
@@ -207,14 +267,14 @@ export class MatchSystemIntegration {
                     spawnHeight,
                     Math.sin(angle) * radius
                 );
-                
+
             case 'grid':
                 const gridSize = Math.ceil(Math.sqrt(total));
                 const spacing = spawnAreaSize / gridSize;
                 const x = (index % gridSize) * spacing - spawnAreaSize / 2;
                 const z = Math.floor(index / gridSize) * spacing - spawnAreaSize / 2;
                 return new BABYLON.Vector3(x, spawnHeight, z);
-                
+
             case 'random':
             default:
                 return new BABYLON.Vector3(
@@ -233,9 +293,9 @@ export class MatchSystemIntegration {
     getActiveEntities() {
         const allEntities = this.entityTracker.getAllEntities();
         const eliminatedIds = new Set(this.matchSystem.state.eliminated.map(e => e.id));
-        
-        return allEntities.filter(entity => 
-            !eliminatedIds.has(entity.id) && 
+
+        return allEntities.filter(entity =>
+            !eliminatedIds.has(entity.id) &&
             entity.health > 0
         );
     }
@@ -248,7 +308,6 @@ export class MatchSystemIntegration {
      */
     onMatchStarted(data) {
         console.log('Match started:', data);
-        // You can add UI updates, sound effects, etc. here
     }
 
     /**
@@ -258,15 +317,14 @@ export class MatchSystemIntegration {
     onMatchEnded(data) {
         console.log('Match ended:', data);
         this.isMatchActive = false;
-        
-        // Display results, play victory effects, etc.
-        if (data.winner) {
-            console.log(`Winner: Entity ${data.winner.id}`);
-        } else {
-            console.log('No winner - all entities eliminated');
+
+        const isVictory = data.winner && data.winner.id === this.playerId;
+        this.ui.showGameOver(isVictory);
+
+        if (this.playerController) {
+            // Disable player control? Or leave it for fun.
+            // this.playerController.dispose();
         }
-        
-        console.log('Match statistics:', data.statistics);
     }
 
     /**
@@ -275,19 +333,6 @@ export class MatchSystemIntegration {
      */
     onPhaseTransition(data) {
         console.log(`Phase transition: ${data.from} -> ${data.to}`);
-        
-        // Handle phase-specific logic
-        switch (data.to) {
-            case 'combat':
-                console.log('Combat phase started - let the battle begin!');
-                break;
-            case 'endgame':
-                console.log('Endgame phase - final showdown!');
-                break;
-            case 'finished':
-                console.log('Match finished');
-                break;
-        }
     }
 
     /**
@@ -295,41 +340,14 @@ export class MatchSystemIntegration {
      * @private
      */
     onEntityEliminated(data) {
-        console.log(`Entity ${data.id} eliminated after ${data.survivalTime}ms`);
-        
-        // You can add elimination effects, UI updates, etc. here
-        const remainingCount = this.getActiveEntities().length;
-        console.log(`${remainingCount} entities remaining`);
+        console.log(`Entity ${data.id} eliminated`);
+
+        if (data.id === this.playerId) {
+            // Player died
+            // Wait for match end or trigger it if we want instant game over?
+            // MatchSystem will handle end game if only 1 left.
+            // But if player dies early, we might want to spectate.
+            // For now, let's just let the match continue until end.
+        }
     }
 }
-
-// Example usage:
-/*
-// In your main.js or game initialization:
-
-const matchIntegration = new MatchSystemIntegration(
-    entityTracker,
-    healthSystem,
-    collisionSystem,
-    ballSystem
-);
-
-// Start a battle royale match
-matchIntegration.startBattleRoyaleMatch({
-    entities: { count: 15 },
-    rules: { timeLimit: 180000 } // 3 minutes
-});
-
-// In your render loop:
-function renderLoop() {
-    matchIntegration.update();
-    // ... other game updates
-}
-
-// To check match status:
-if (matchIntegration.isMatchRunning()) {
-    const stats = matchIntegration.getMatchStatistics();
-    console.log('Active entities:', stats.activeEntities);
-    console.log('Match duration:', stats.matchDuration);
-}
-*/
