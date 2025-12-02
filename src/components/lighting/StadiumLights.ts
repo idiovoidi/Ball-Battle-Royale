@@ -1,8 +1,14 @@
 import * as BABYLON from 'babylonjs';
 
 export class StadiumLights {
-    constructor(scene) {
+    scene: BABYLON.Scene;
+    lights: BABYLON.Light[];
+    meshes: BABYLON.Mesh[];
+
+    constructor(scene: BABYLON.Scene) {
         this.scene = scene;
+        this.lights = [];
+        this.meshes = [];
     }
 
     createLights() {
@@ -25,11 +31,15 @@ export class StadiumLights {
             light.range = 60;
             light.falloffType = BABYLON.Light.FALLOFF_PHYSICAL;
             light.diffuse = new BABYLON.Color3(1, 0.86, 0.6); // Warm white color
+            this.lights.push(light);
 
             const lightSphere = BABYLON.MeshBuilder.CreateSphere(`lightSphere_${i}`, { diameter: 0.6 }, this.scene);
             lightSphere.position = light.position;
             lightSphere.material = new BABYLON.StandardMaterial(`lightMaterial_${i}`, this.scene);
-            lightSphere.material.emissiveColor = new BABYLON.Color3(1, 0.86, 0.6);
+            if (lightSphere.material instanceof BABYLON.StandardMaterial) {
+                lightSphere.material.emissiveColor = new BABYLON.Color3(1, 0.86, 0.6);
+            }
+            this.meshes.push(lightSphere);
         }
 
         // Add subtle fill lights
@@ -46,6 +56,14 @@ export class StadiumLights {
             fillLight.intensity = 0.5;
             fillLight.range = 100;
             fillLight.diffuse = new BABYLON.Color3(0.26, 0.53, 1.0); // Blueish color
+            this.lights.push(fillLight);
         }
+    }
+
+    dispose() {
+        this.lights.forEach(light => light.dispose());
+        this.meshes.forEach(mesh => mesh.dispose());
+        this.lights = [];
+        this.meshes = [];
     }
 } 

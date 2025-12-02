@@ -1,31 +1,34 @@
 import * as BABYLON from 'babylonjs';
-import { GameConfig } from '../config/GameConfig.js';
+import { GameConfig } from '../config/GameConfig';
 
 export class ExplosionSystem {
-    constructor(scene) {
+    scene: BABYLON.Scene;
+    particleTexture: BABYLON.Texture;
+
+    constructor(scene: BABYLON.Scene) {
         this.scene = scene;
-        
+
         // Create a base64 particle texture (a simple white dot with soft edges)
         const particleTextureBase64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAAOxAAADsQBlSsOGwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAQkSURBVFiFrZdbbBRVGIC/mdnZdndr2+0l0BYsaEJ4ABGkUhHjlT6oT7QRbcHaqGkhvFB9QB4aE2L0yQRBkxpNiJhIjEYeaGhUQFAbqGKxPtAHE6GNJGgJ0VK6BWnv7M7M58O2W9rtLlv4k5PZ2XPOf77/zDlnzgi6wRcVX74pVs2bCnG/gkwFmQIyuaNKCuQUSDvIQ8LmkFVsf7Ehf/jvWNgBgfhiQyB+EFReAMYNNRqkKIXPrNrQcnZwwwECNwNxL8hXgMf+n/EA44Qm9gdiq/wDGgwQiO8D3gEE3UIVVBFEFKQEKQApQYBQBaJ7XwgWB2Kv9rPr0xCIvwk8P0AQUoKsOYw8fQJ5/ixy4jgkm0A1QcpOY0WBqgIzBXPnIebVIu5ZjqhZ0NVWAr8JxDfYtvWiJ5DuBF8E+QjQ+xrLi2eQx48Q+XQPRjyGbEsNiK0IgTthEn4vKB4v+rz5eNZsxqhb3l3dBB60E7GdnmS6CfjiB4BNvQa1LeTJb4l+tAtx9QoAanIyRl09qsfbz1gGg2jHDiMvnEOqqpDVNRiLluDduBXhdgOowHrLTmzsBOhMPB/k/b7GMnqN6IHdyAtnURQFY8kKPKvWI1wupGEgbRspJdI0kZYFgOJ2ozidKKqKiMeIHT6AbGnBs3YzqqL0RLHZl4iX6EjAFz8CrOxNXvmHyO7tKNevYc6uw7thC8Ltxo7HsZqbseNxpGEgLQs7kUAkEtiGgbRthMuF4nIhFIXUt4exL/1O4LmXcPi8nVGcsGpDy/MAGkAgvgpY1Zc8+dVBtBNHMWvmEHhuG8LpxI7HsVpbsPtMXWHYiQR2LNY3IUVB8XhQ3W5kPEbiwFeYdfMxp83oNF9n1YaWowKgA3n7OtFP9iCFIPDkVoTTiR2LYf57tV/ydDSGlUx2lKSFTKWQUtIXQlFQvV5UpxOZTBD7/COkZaEHQp3mDwpNrAFQfVGxFpjSn/zwXuS1qxhz5qH5A9jxOHZrC1JK7FgM2dLS7S0lMhbDTiRQXC4UrxcpJamfjmE1nsfhD6J6O1ZY4BEBzAEIxEPAxoHIE18cwGr8HWP+QlSfDzuRwG5tRRoGVjyOTCWRhoGdTGInEkjDQHG7O0rS1ET8i/0IhwPfIxvp2D2WSiEeEp0JrB6IPPXDUeS/15EuF3YigUylkDJ9WUnTRJomdiqFTKWQUtKfXEqJOXEKDn8Qq/Ec8vKfneQAqwRQNRh58uQJpGEgLQvF40FxOlFcLhSXC8XtRnW7uzYcxeVCcTjSW67Hg+Lz4fAHsK9fQ547PYhLmgKDPIYyHu8yEm43QlXTO6CqIoRACAGKgqKq6RNQVYWiqghFQQiBUIGKqt4RuQBQhvSPqBNSIi9fxL54HvvGdWRzM7ItiUylkGZ6Q5KWhTQMZCIBbe3gdILXh1I5HjFtBmLWXMTkaV1m/wFOn8oBWVKZeQAAAABJRU5ErkJggg==";
         this.particleTexture = new BABYLON.Texture(particleTextureBase64, scene);
     }
 
-    createDeathExplosion(position) {
+    createDeathExplosion(position: BABYLON.Vector3) {
         const config = GameConfig.ExplosionConfig;
-        
+
         // Create explosion particle system
         const explosion = new BABYLON.ParticleSystem(
-            "explosion", 
-            config.core.particleCount, 
+            "explosion",
+            config.core.particleCount,
             this.scene
         );
         explosion.particleTexture = this.particleTexture;
         explosion.emitter = position;
-        
+
         // Set emission box for initial particle positions
         explosion.minEmitBox = new BABYLON.Vector3(-0.5, -0.5, -0.5);
         explosion.maxEmitBox = new BABYLON.Vector3(0.5, 0.5, 0.5);
-        
+
         // Set particle colors
         explosion.color1 = new BABYLON.Color4(
             config.core.colors.start.r,
@@ -54,7 +57,7 @@ export class ExplosionSystem {
         explosion.emitRate = config.core.emitRate;
         explosion.minEmitPower = config.core.power.min;
         explosion.maxEmitPower = config.core.power.max;
-        
+
         // Physics properties
         explosion.gravity = new BABYLON.Vector3(0, -9.81, 0);
         explosion.direction1 = new BABYLON.Vector3(-1, 1, -1);
@@ -65,15 +68,15 @@ export class ExplosionSystem {
 
         // Create blast wave
         const blastWave = new BABYLON.ParticleSystem(
-            "blastWave", 
-            config.blastWave.particleCount, 
+            "blastWave",
+            config.blastWave.particleCount,
             this.scene
         );
         blastWave.particleTexture = this.particleTexture;
         blastWave.emitter = position;
         blastWave.minEmitBox = new BABYLON.Vector3(-0.2, -0.2, -0.2);
         blastWave.maxEmitBox = new BABYLON.Vector3(0.2, 0.2, 0.2);
-        
+
         // Set blast wave colors
         blastWave.color1 = new BABYLON.Color4(
             config.blastWave.colors.start.r,

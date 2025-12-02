@@ -1,7 +1,9 @@
 import * as BABYLON from 'babylonjs';
 
 export class WallTexture {
-    constructor(scene) {
+    proceduralTexture: BABYLON.ProceduralTexture;
+
+    constructor(scene: BABYLON.Scene) {
         // Create a procedural texture with 256x256 resolution
         this.proceduralTexture = new BABYLON.ProceduralTexture(
             "wallTexture",

@@ -1,56 +1,69 @@
 import * as BABYLON from 'babylonjs';
 
+export interface TrackedEntity {
+    id: number;
+    createdAt: number;
+    mesh?: BABYLON.AbstractMesh;
+    cleanup?: () => void;
+    health?: number;
+    [key: string]: any;
+}
+
 export class EntityTrackerSystem {
+    entities: Map<number, TrackedEntity>;
+    lastEntityId: number;
+    entityGroups: Map<string, Set<number>>;
+
     constructor() {
         this.entities = new Map();
         this.lastEntityId = 0;
         this.entityGroups = new Map(); // For grouping entities by properties
     }
 
-    getNextEntityId() {
+    getNextEntityId(): number {
         return ++this.lastEntityId;
     }
 
-    registerEntity(entity, groups = []) {
+    registerEntity(entity: any, groups: string[] = []): TrackedEntity {
         const entityId = this.getNextEntityId();
-        const trackedEntity = {
+        const trackedEntity: TrackedEntity = {
             ...entity,
             id: entityId,
             createdAt: Date.now()
         };
 
         this.entities.set(entityId, trackedEntity);
-        
+
         // Add entity to specified groups
         groups.forEach(group => {
             if (!this.entityGroups.has(group)) {
                 this.entityGroups.set(group, new Set());
             }
-            this.entityGroups.get(group).add(entityId);
+            this.entityGroups.get(group)!.add(entityId);
         });
 
         return trackedEntity;
     }
 
-    getEntityById(id) {
+    getEntityById(id: number): TrackedEntity | undefined {
         return this.entities.get(id);
     }
 
-    getAllEntities() {
+    getAllEntities(): TrackedEntity[] {
         return Array.from(this.entities.values());
     }
 
-    getEntitiesByGroup(group) {
+    getEntitiesByGroup(group: string): TrackedEntity[] {
         const groupIds = this.entityGroups.get(group);
-        return groupIds ? Array.from(groupIds).map(id => this.entities.get(id)) : [];
+        return groupIds ? Array.from(groupIds).map(id => this.entities.get(id)).filter((e): e is TrackedEntity => !!e) : [];
     }
 
-    getEntitiesByProperty(propertyName, value) {
+    getEntitiesByProperty(propertyName: string, value: any): TrackedEntity[] {
         return Array.from(this.entities.values())
             .filter(entity => entity[propertyName] === value);
     }
 
-    updateEntity(id, updates) {
+    updateEntity(id: number, updates: Partial<TrackedEntity>): boolean {
         const entity = this.entities.get(id);
         if (entity) {
             Object.assign(entity, updates);
@@ -59,7 +72,7 @@ export class EntityTrackerSystem {
         return false;
     }
 
-    removeEntity(id) {
+    removeEntity(id: number): boolean {
         const entity = this.entities.get(id);
         if (entity) {
             // Remove from all groups
@@ -80,8 +93,8 @@ export class EntityTrackerSystem {
     }
 
     // Get statistics about entities
-    getStats() {
-        const stats = {
+    getStats(): any {
+        const stats: any = {
             totalEntities: this.entities.size,
             groupCounts: {},
             averageAge: 0
@@ -96,7 +109,7 @@ export class EntityTrackerSystem {
         const now = Date.now();
         const totalAge = Array.from(this.entities.values())
             .reduce((sum, entity) => sum + (now - entity.createdAt), 0);
-        
+
         if (this.entities.size > 0) {
             stats.averageAge = totalAge / this.entities.size;
         }

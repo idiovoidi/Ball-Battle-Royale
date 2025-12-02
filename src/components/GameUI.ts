@@ -1,7 +1,15 @@
+import * as BABYLON from 'babylonjs';
 import * as GUI from 'babylonjs-gui';
 
 export class GameUI {
-    constructor(scene) {
+    scene: BABYLON.Scene;
+    advancedTexture: GUI.AdvancedDynamicTexture;
+    screens: { [key: string]: GUI.Container };
+    hudElements: { [key: string]: GUI.TextBlock };
+    onStartGame?: () => void;
+    onRestartGame?: () => void;
+
+    constructor(scene: BABYLON.Scene) {
         this.scene = scene;
         this.advancedTexture = GUI.AdvancedDynamicTexture.CreateFullscreenUI("UI");
         this.screens = {};
@@ -108,14 +116,14 @@ export class GameUI {
         panel.isVisible = false;
     }
 
-    showScreen(screenName) {
+    showScreen(screenName: string) {
         Object.values(this.screens).forEach(s => s.isVisible = false);
         if (this.screens[screenName]) {
             this.screens[screenName].isVisible = true;
         }
     }
 
-    updateHUD(aliveCount, timeElapsed) {
+    updateHUD(aliveCount: number, timeElapsed: number) {
         if (this.hudElements['alive']) {
             this.hudElements['alive'].text = `Alive: ${aliveCount}`;
         }
@@ -126,7 +134,7 @@ export class GameUI {
         }
     }
 
-    showGameOver(isVictory) {
+    showGameOver(isVictory: boolean) {
         this.hudElements['result'].text = isVictory ? "VICTORY!" : "DEFEAT!";
         this.hudElements['result'].color = isVictory ? "gold" : "red";
         this.showScreen('gameOver');

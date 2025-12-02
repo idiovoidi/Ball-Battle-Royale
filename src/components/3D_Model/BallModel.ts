@@ -1,9 +1,16 @@
 import * as BABYLON from 'babylonjs';
-import { DeathEffects } from './DeathEffects.js';
-import { withErrorHandling, withEntityValidation, withSceneValidation, withSafeDisposal, withResourceTracking } from '../../utils/Decorators.js';
+import { DeathEffects } from './DeathEffects';
+import { withErrorHandling, withEntityValidation, withSceneValidation, withSafeDisposal, withResourceTracking } from '../../utils/Decorators';
+import { TrackedEntity } from '../../systems/EntityTrackerSystem';
 
 export class BallModel {
-    constructor(scene) {
+    scene: BABYLON.Scene;
+    emotions: string[];
+    deathEffects: DeathEffects;
+    activeEntities: Set<number>;
+    disposables: Set<BABYLON.Nullable<BABYLON.IDisposable>>;
+
+    constructor(scene: BABYLON.Scene) {
         this.scene = scene;
         this.emotions = ['happy', 'sad', 'surprised', 'neutral'];
         this.deathEffects = new DeathEffects(scene);
@@ -47,7 +54,7 @@ export class BallModel {
         this.scene.onDisposeObservable.add(this._handleSceneDispose);
     }
 
-    createEye(parent, offsetX, offsetZ) {
+    createEye(parent: BABYLON.TransformNode, offsetX: number, offsetZ: number) {
         // Create eye white
         const eyeWhite = BABYLON.MeshBuilder.CreateSphere('eyeWhite', {
             diameter: 0.3,
@@ -93,14 +100,14 @@ export class BallModel {
         // Add a joint to keep the pupil within the eye white
         const joint = new BABYLON.PhysicsJoint(
             BABYLON.PhysicsJoint.BallAndSocketJoint, {
-                mainPivot: new BABYLON.Vector3(0, 0, 0),
-                connectedPivot: new BABYLON.Vector3(0, 0, 0),
-                mainAxis: new BABYLON.Vector3(0, 1, 0),
-                connectedAxis: new BABYLON.Vector3(0, 1, 0),
-                nativeParams: {
-                    maxDistance: 0.1  // Limit how far the pupil can move
-                }
+            mainPivot: new BABYLON.Vector3(0, 0, 0),
+            connectedPivot: new BABYLON.Vector3(0, 0, 0),
+            mainAxis: new BABYLON.Vector3(0, 1, 0),
+            connectedAxis: new BABYLON.Vector3(0, 1, 0),
+            nativeParams: {
+                maxDistance: 0.1  // Limit how far the pupil can move
             }
+        }
         );
 
         // Connect the joint between the two physics impostors
@@ -115,12 +122,12 @@ export class BallModel {
         return { eyeWhite, pupil };
     }
 
-    createMouth(parent, emotion) {
+    createMouth(parent: BABYLON.TransformNode, emotion: string) {
         const mouthMaterial = new BABYLON.StandardMaterial('mouthMat', this.scene);
         mouthMaterial.diffuseColor = new BABYLON.Color3(0, 0, 0);
-        
-        let mouth;
-        switch(emotion) {
+
+        let mouth: BABYLON.Mesh;
+        switch (emotion) {
             case 'happy':
                 // Create a curved happy mouth using a torus
                 mouth = BABYLON.MeshBuilder.CreateTorus('mouth', {
@@ -131,7 +138,7 @@ export class BallModel {
                 mouth.rotation.x = Math.PI;
                 mouth.scaling.y = 0.5;
                 break;
-                
+
             case 'sad':
                 // Create a curved sad mouth using a torus
                 mouth = BABYLON.MeshBuilder.CreateTorus('mouth', {
@@ -141,14 +148,14 @@ export class BallModel {
                 }, this.scene);
                 mouth.scaling.y = 0.5;
                 break;
-                
+
             case 'surprised':
                 // Create a circular surprised mouth
                 mouth = BABYLON.MeshBuilder.CreateDisc('mouth', {
                     radius: 0.15
                 }, this.scene);
                 break;
-                
+
             case 'neutral':
             default:
                 // Create a straight line for neutral expression
@@ -162,14 +169,14 @@ export class BallModel {
 
         mouth.material = mouthMaterial;
         mouth.parent = parent;
-        
+
         // Position the mouth below the eyes
         mouth.position = new BABYLON.Vector3(0, 0, 0.35);
-        
+
         return mouth;
     }
 
-    applyVisuals(ball) {
+    applyVisuals(ball: BABYLON.Mesh & { id: number }) {
         // Add random color to the ball
         const material = new BABYLON.StandardMaterial('ballMat', this.scene);
         material.diffuseColor = new BABYLON.Color3(
@@ -198,16 +205,16 @@ export class BallModel {
         };
     }
 
-    changeEmotion(entity, newEmotion) {
+    changeEmotion(entity: TrackedEntity, newEmotion: string) {
         if (!this.emotions.includes(newEmotion)) return;
 
         // Remove old mouth
-        if (entity.mouth) {
-            entity.mouth.dispose();
+        if ((entity as any).mouth) {
+            (entity as any).mouth.dispose();
         }
 
         // Create new mouth with new emotion
-        const newMouth = this.createMouth(entity.mesh, newEmotion);
+        const newMouth = this.createMouth(entity.mesh as BABYLON.Mesh, newEmotion);
 
         return {
             mouth: newMouth,
@@ -220,7 +227,7 @@ export class BallModel {
         const activeEntitiesCopy = [...this.activeEntities];
         for (const entityId of activeEntitiesCopy) {
             try {
-                this.cleanup({ id: entityId }, false);
+                this.cleanup({ id: entityId } as any, false);
             } catch (error) {
                 console.warn(`Failed to cleanup entity ${entityId}:`, error);
             }
@@ -230,10 +237,11 @@ export class BallModel {
         const disposablesCopy = [...this.disposables];
         for (const disposable of disposablesCopy) {
             try {
-                if (disposable && !disposable.isDisposed()) {
-                    if (disposable.physicsImpostor) {
-                        const impostor = disposable.physicsImpostor;
-                        disposable.physicsImpostor = null;
+                if (disposable && !(disposable as any).isDisposed()) { // Cast to any to access isDisposed if not on interface
+                    // Check if it's a mesh with physics
+                    if ((disposable as any).physicsImpostor) {
+                        const impostor = (disposable as any).physicsImpostor;
+                        (disposable as any).physicsImpostor = null;
                         impostor.dispose();
                     }
                     disposable.dispose();
@@ -273,22 +281,27 @@ export class BallModel {
             console.warn('Error during disposal:', error);
         } finally {
             // Ensure these are always nullified
+            // @ts-ignore
             this.scene = null;
+            // @ts-ignore
             this.deathEffects = null;
+            // @ts-ignore
             this.activeEntities = null;
+            // @ts-ignore
             this.disposables = null;
         }
     }
 
-    cleanup(entity, shouldShatter = false) {
+    cleanup(entity: TrackedEntity, shouldShatter = false) {
         if (!entity) return;
 
         try {
             if (shouldShatter && this.deathEffects) {
                 this.deathEffects.createShatterEffect(entity);
             } else {
-                if (entity.eyes) {
-                    entity.eyes.forEach(eye => {
+                const entityAny = entity as any;
+                if (entityAny.eyes) {
+                    entityAny.eyes.forEach((eye: any) => {
                         try {
                             // Clean up physics impostor before disposing meshes
                             if (eye.pupil && eye.pupil.physicsImpostor) {
@@ -319,12 +332,12 @@ export class BallModel {
                     });
                 }
 
-                if (entity.mouth) {
+                if (entityAny.mouth) {
                     try {
-                        if (entity.mouth.material) {
-                            entity.mouth.material.dispose();
+                        if (entityAny.mouth.material) {
+                            entityAny.mouth.material.dispose();
                         }
-                        entity.mouth.dispose();
+                        entityAny.mouth.dispose();
                     } catch (error) {
                         console.warn('Failed to cleanup mouth:', error);
                     }

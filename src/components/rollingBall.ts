@@ -1,10 +1,18 @@
 import * as BABYLON from 'babylonjs';
-import { GameConfig } from '../config/GameConfig.js';
-import { BallModel } from './3D_Model/BallModel.js';
-import { BallBehavior } from './BallBehavior.js';
+import { GameConfig } from '../config/GameConfig';
+import { BallModel } from './3D_Model/BallModel';
+import { BallBehavior } from './BallBehavior';
+import { EntityTrackerSystem, TrackedEntity } from '../systems/EntityTrackerSystem';
 
 export class RollingBallSystem {
-    constructor(scene, entityTracker) {
+    scene: BABYLON.Scene;
+    entityTracker: EntityTrackerSystem;
+    config: any;
+    visualSystem: BallModel;
+    behaviorSystem: BallBehavior;
+    updateInterval: NodeJS.Timeout | null;
+
+    constructor(scene: BABYLON.Scene, entityTracker: EntityTrackerSystem) {
         this.scene = scene;
         this.entityTracker = entityTracker;
         this.config = GameConfig.BallConfig;
@@ -13,7 +21,7 @@ export class RollingBallSystem {
         this.updateInterval = null;
     }
 
-    createRollingBall(position, behavior = null) {
+    createRollingBall(position: BABYLON.Vector3, behavior: string | null = null): TrackedEntity {
         // Create main ball body
         const ball = BABYLON.MeshBuilder.CreateSphere('ball', {
             diameter: this.config.physics.diameter,
@@ -28,9 +36,9 @@ export class RollingBallSystem {
         ball.physicsImpostor = new BABYLON.PhysicsImpostor(
             ball,
             BABYLON.PhysicsImpostor.SphereImpostor,
-            { 
-                mass: this.config.physics.mass, 
-                restitution: this.config.physics.restitution, 
+            {
+                mass: this.config.physics.mass,
+                restitution: this.config.physics.restitution,
                 friction: this.config.physics.friction,
                 ignoreParent: true
             }
@@ -46,8 +54,9 @@ export class RollingBallSystem {
         const ballBehavior = behavior || this.behaviorSystem.getRandomBehavior();
 
         // Create entity with components and AI behavior
-        const entity = {
-            id: Math.random().toString(36).substr(2, 9),
+        const entity: TrackedEntity = {
+            id: parseInt(Math.random().toString(36).substr(2, 9), 36), // Generate a number ID
+            createdAt: Date.now(),
             mesh: ball,
             behavior: ballBehavior,
             ...visuals,
@@ -60,7 +69,7 @@ export class RollingBallSystem {
                 isAvoiding: false,
                 followTarget: null
             },
-            addImpulse: (impulse) => {
+            addImpulse: (impulse: BABYLON.Vector3) => {
                 if (ball.physicsImpostor) {
                     ball.physicsImpostor.applyImpulse(
                         impulse,
@@ -68,11 +77,11 @@ export class RollingBallSystem {
                     );
                 }
             },
-            cleanup: (shouldShatter = false) => {
+            cleanup: (shouldShatter: boolean = false) => {
                 if (ball.physicsImpostor) {
                     ball.physicsImpostor.dispose();
                 }
-                this.visualSystem.cleanup(entity, shouldShatter);
+                this.visualSystem.cleanup(entity as any, shouldShatter);
             }
         };
 
@@ -80,7 +89,7 @@ export class RollingBallSystem {
         return this.entityTracker.registerEntity(entity, ['balls', `emotion_${visuals.emotion}`, `behavior_${ballBehavior}`]);
     }
 
-    createInitialBalls(count = this.config.initial.count) {
+    createInitialBalls(count: number = this.config.initial.count) {
         for (let i = 0; i < count; i++) {
             const x = (Math.random() - 0.5) * this.config.initial.spawnAreaSize;
             const z = (Math.random() - 0.5) * this.config.initial.spawnAreaSize;
@@ -108,10 +117,10 @@ export class RollingBallSystem {
         }
     }
 
-    changeEmotion(entityId, newEmotion) {
+    changeEmotion(entityId: number, newEmotion: string) {
         const entity = this.entityTracker.getEntityById(entityId);
         if (entity) {
-            const newVisuals = this.visualSystem.changeEmotion(entity, newEmotion);
+            const newVisuals = this.visualSystem.changeEmotion(entity as any, newEmotion);
             if (newVisuals) {
                 this.entityTracker.updateEntity(entityId, newVisuals);
             }
@@ -119,7 +128,7 @@ export class RollingBallSystem {
     }
 
     getEmotionStats() {
-        return this.visualSystem.emotions.reduce((stats, emotion) => {
+        return this.visualSystem.emotions.reduce((stats: any, emotion: string) => {
             stats[emotion] = this.entityTracker.getEntitiesByGroup(`emotion_${emotion}`).length;
             return stats;
         }, {});
@@ -128,6 +137,8 @@ export class RollingBallSystem {
     dispose() {
         this.stopBehaviorSystem();
         const balls = this.entityTracker.getEntitiesByGroup('balls');
-        balls.forEach(ball => ball.cleanup());
+        balls.forEach(ball => {
+            if (ball.cleanup) ball.cleanup();
+        });
     }
 } 

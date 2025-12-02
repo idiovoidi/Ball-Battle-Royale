@@ -1,9 +1,10 @@
 import * as BABYLON from 'babylonjs';
-import { withErrorHandling, withEntityValidation } from '../utils/Decorators.js';
+import { withErrorHandling, withEntityValidation } from '../utils/Decorators';
+import { EntityTrackerSystem, TrackedEntity } from '../systems/EntityTrackerSystem';
 
 // Fuzzy set membership functions
 class FuzzySet {
-    static distance(value) {
+    static distance(value: number) {
         return {
             close: Math.max(0, 1 - value / 3),
             medium: Math.max(0, 1 - Math.abs(value - 3) / 2),
@@ -11,7 +12,7 @@ class FuzzySet {
         };
     }
 
-    static health(value) {
+    static health(value: number) {
         return {
             critical: Math.max(0, 1 - value / 20),  // Critical health below 20%
             low: Math.max(0, 1 - value / 40),
@@ -20,7 +21,7 @@ class FuzzySet {
         };
     }
 
-    static speed(value) {
+    static speed(value: number) {
         return {
             slow: Math.max(0, 1 - value / 2),
             medium: Math.max(0, 1 - Math.abs(value - 2) / 1),
@@ -28,7 +29,7 @@ class FuzzySet {
         };
     }
 
-    static momentum(value) {
+    static momentum(value: number) {
         return {
             low: Math.max(0, 1 - value / 1),
             medium: Math.max(0, 1 - Math.abs(value - 2) / 1),
@@ -39,7 +40,13 @@ class FuzzySet {
 
 // GOAP Action class
 class Action {
-    constructor(name, cost, preconditions, effects, execute) {
+    name: string;
+    cost: number;
+    preconditions: { [key: string]: any };
+    effects: { [key: string]: any };
+    execute: (entity: TrackedEntity, target: TrackedEntity, entityTracker: EntityTrackerSystem) => BABYLON.Vector3;
+
+    constructor(name: string, cost: number, preconditions: { [key: string]: any }, effects: { [key: string]: any }, execute: (entity: TrackedEntity, target: TrackedEntity, entityTracker: EntityTrackerSystem) => BABYLON.Vector3) {
         this.name = name;
         this.cost = cost;
         this.preconditions = preconditions;
@@ -47,11 +54,11 @@ class Action {
         this.execute = execute;
     }
 
-    isValid(state) {
+    isValid(state: { [key: string]: any }) {
         return Object.entries(this.preconditions).every(([key, value]) => state[key] === value);
     }
 
-    calculateDynamicCost(state, entity) {
+    calculateDynamicCost(state: any, entity: TrackedEntity) {
         let costMultiplier = 1;
 
         const healthState = FuzzySet.health(state.health);
@@ -111,7 +118,13 @@ class Action {
 }
 
 export class BallBehavior {
-    constructor(config) {
+    config: any;
+    behaviors: string[];
+    activeEntities: Set<number>;
+    observers: { observer: BABYLON.Observer<any>, entityId?: number }[];
+    actions: { [key: string]: Action } | null;
+
+    constructor(config: any) {
         this.config = config;
         this.behaviors = ['tactical', 'aggressive', 'defensive', 'opportunist'];
         this.activeEntities = new Set();
@@ -180,6 +193,7 @@ export class BallBehavior {
                 { canAttack: true },
                 { hasAttacked: true },
                 (entity, target, entityTracker) => {
+                    if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     const direction = target.mesh.position.subtract(entity.mesh.position).normalize();
                     return direction.scale(this.config.movement.impulseStrength * 0.7);
                 }
@@ -190,6 +204,7 @@ export class BallBehavior {
                 { canAttack: true, hasChargeMomentum: true },
                 { hasAttacked: true },
                 (entity, target, entityTracker) => {
+                    if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     const direction = target.mesh.position.subtract(entity.mesh.position).normalize();
                     return direction.scale(this.config.movement.impulseStrength * 1.2);
                 }
@@ -200,14 +215,15 @@ export class BallBehavior {
                 { canMove: true }, // Remove isThreatenedByStronger requirement to allow retreat at low health
                 { isSafe: true },
                 (entity, target, entityTracker) => {
+                    if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     // Get direction away from target
                     const direction = entity.mesh.position.subtract(target.mesh.position).normalize();
-                    
+
                     // Add more randomization when health is higher
                     const healthState = FuzzySet.health(entity.health || 100);
                     const randomFactor = healthState.critical > 0 ? 0.1 : 0.5;
                     const randomAngle = (Math.random() - 0.5) * Math.PI * randomFactor;
-                    
+
                     // Calculate retreat direction with randomization
                     const rotatedDirection = new BABYLON.Vector3(
                         direction.x * Math.cos(randomAngle) - direction.z * Math.sin(randomAngle),
@@ -226,6 +242,7 @@ export class BallBehavior {
                 { canMove: true },
                 { hasPositionalAdvantage: true },
                 (entity, target, entityTracker) => {
+                    if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     const toTarget = target.mesh.position.subtract(entity.mesh.position);
                     // Calculate perpendicular direction for flanking
                     const perpendicular = new BABYLON.Vector3(
@@ -243,8 +260,8 @@ export class BallBehavior {
         };
     }
 
-    evaluateState(entity, entityTracker) {
-        const state = {
+    evaluateState(entity: TrackedEntity, entityTracker: EntityTrackerSystem) {
+        const state: any = {
             health: entity.health || 100,
             canAttack: true,
             canMove: true,
@@ -253,7 +270,7 @@ export class BallBehavior {
         };
 
         const nearestTarget = this.findNearestTarget(entity, entityTracker);
-        if (nearestTarget) {
+        if (nearestTarget && nearestTarget.mesh && entity.mesh) {
             const distance = BABYLON.Vector3.Distance(
                 entity.mesh.position,
                 nearestTarget.mesh.position
@@ -279,28 +296,31 @@ export class BallBehavior {
         return { state, nearestTarget };
     }
 
-    findNearestTarget(entity, entityTracker) {
+    findNearestTarget(entity: TrackedEntity, entityTracker: EntityTrackerSystem) {
         const others = entityTracker.getEntitiesByGroup('balls')
             .filter(other => other.id !== entity.id);
 
-        let nearest = null;
+        let nearest: TrackedEntity | null = null;
         let minDistance = Infinity;
 
         others.forEach(other => {
-            const distance = BABYLON.Vector3.Distance(
-                entity.mesh.position,
-                other.mesh.position
-            );
-            if (distance < minDistance) {
-                minDistance = distance;
-                nearest = other;
+            if (entity.mesh && other.mesh) {
+                const distance = BABYLON.Vector3.Distance(
+                    entity.mesh.position,
+                    other.mesh.position
+                );
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    nearest = other;
+                }
             }
         });
 
         return nearest;
     }
 
-    planActions(state, entity) {
+    planActions(state: any, entity: TrackedEntity) {
+        if (!this.actions) return [];
         const validActions = Object.values(this.actions)
             .filter(action => action.isValid(state))
             .sort((a, b) => {
@@ -312,20 +332,22 @@ export class BallBehavior {
         return validActions;
     }
 
-    updateBallBehavior(entity, entityTracker) {
+    updateBallBehavior(entity: TrackedEntity, entityTracker: EntityTrackerSystem) {
         if (!entity || !entity.mesh || entity.mesh.isDisposed()) {
             return;
         }
 
         const now = Date.now();
-        if (now - entity.state.lastBehaviorUpdate < entity.state.behaviorUpdateInterval) {
+        if (entity.state && now - entity.state.lastBehaviorUpdate < entity.state.behaviorUpdateInterval) {
             return;
         }
-        
+
         // Track active entities for cleanup
         this.activeEntities.add(entity.id);
-        
-        entity.state.lastBehaviorUpdate = now;
+
+        if (entity.state) {
+            entity.state.lastBehaviorUpdate = now;
+        }
 
         const { state, nearestTarget } = this.evaluateState(entity, entityTracker);
         const actions = this.planActions(state, entity);
@@ -334,23 +356,27 @@ export class BallBehavior {
         if (actions.length > 0 && nearestTarget && nearestTarget.mesh && !nearestTarget.mesh.isDisposed()) {
             const action = actions[0];
             impulse = action.execute(entity, nearestTarget, entityTracker);
-            entity.state.lastAction = action.name;
+            if (entity.state) {
+                entity.state.lastAction = action.name;
+            }
         } else {
             // Enhanced wandering behavior with momentum consideration
-            entity.state.wanderAngle += (Math.random() - 0.5) * 0.5;
-            const wanderDir = new BABYLON.Vector3(
-                Math.cos(entity.state.wanderAngle),
-                0,
-                Math.sin(entity.state.wanderAngle)
-            );
-            
-            // Consider current velocity for smoother wandering
-            if (entity.velocity && entity.mesh) {
-                const currentDir = entity.velocity.normalize();
-                const blendedDir = BABYLON.Vector3.Lerp(currentDir, wanderDir, 0.3);
-                impulse = blendedDir.normalize().scale(this.config.movement.impulseStrength * 0.3);
-            } else {
-                impulse = wanderDir.scale(this.config.movement.impulseStrength * 0.3);
+            if (entity.state) {
+                entity.state.wanderAngle += (Math.random() - 0.5) * 0.5;
+                const wanderDir = new BABYLON.Vector3(
+                    Math.cos(entity.state.wanderAngle),
+                    0,
+                    Math.sin(entity.state.wanderAngle)
+                );
+
+                // Consider current velocity for smoother wandering
+                if (entity.velocity && entity.mesh) {
+                    const currentDir = entity.velocity.normalize();
+                    const blendedDir = BABYLON.Vector3.Lerp(currentDir, wanderDir, 0.3);
+                    impulse = blendedDir.normalize().scale(this.config.movement.impulseStrength * 0.3);
+                } else {
+                    impulse = wanderDir.scale(this.config.movement.impulseStrength * 0.3);
+                }
             }
         }
 
@@ -363,9 +389,9 @@ export class BallBehavior {
         }
     }
 
-    cleanupEntity(entityId) {
+    cleanupEntity(entityId: number) {
         if (!entityId) return;
-        
+
         // Remove from active entities tracking
         this.activeEntities.delete(entityId);
 
@@ -397,7 +423,7 @@ export class BallBehavior {
     }
 
     // Helper method to safely add observers
-    addObserver(observer, entityId) {
+    addObserver(observer: BABYLON.Observer<any>, entityId?: number) {
         if (observer) {
             this.observers.push({
                 observer,
@@ -407,12 +433,12 @@ export class BallBehavior {
     }
 
     // Helper method to check if an entity is valid
-    isValidEntity(entity) {
-        return entity && 
-               entity.mesh && 
-               !entity.mesh.isDisposed() && 
-               entity.id && 
-               this.activeEntities.has(entity.id);
+    isValidEntity(entity: TrackedEntity) {
+        return entity &&
+            entity.mesh &&
+            !entity.mesh.isDisposed() &&
+            entity.id &&
+            this.activeEntities.has(entity.id);
     }
 
     getRandomBehavior() {

@@ -3,21 +3,21 @@ import 'babylonjs-loaders';
 import * as GUI from 'babylonjs-gui';
 import { Inspector } from 'babylonjs-inspector';
 import * as CANNON from 'cannon-es';
-import { WallSystem } from './components/walls.js';
-import { RollingBallSystem } from './components/rollingBall.js';
-import { SceneSystem } from './systems/SceneSystem.js';
-import { CameraSystem } from './systems/CameraSystem.js';
-import { EntityTrackerSystem } from './systems/EntityTrackerSystem.js';
-import { HealthSystem } from './systems/HealthSystem.js';
-import { CollisionSystem } from './systems/CollisionSystem.js';
-import { EffectsSystem } from './systems/EffectsSystem.js';
-import { ExplosionSystem } from './systems/ExplosionSystem.js';
-import { GameConfig } from './config/GameConfig.js';
-import { StadiumLights } from './components/lighting/StadiumLights.js';
-import { MatchSystemIntegration } from './systems/MatchSystemIntegration.js';
+import { WallSystem } from './components/walls';
+import { RollingBallSystem } from './components/rollingBall';
+import { SceneSystem } from './systems/SceneSystem';
+import { CameraSystem } from './systems/CameraSystem';
+import { EntityTrackerSystem } from './systems/EntityTrackerSystem';
+import { HealthSystem } from './systems/HealthSystem';
+import { CollisionSystem } from './systems/CollisionSystem';
+import { EffectsSystem } from './systems/EffectsSystem';
+import { ExplosionSystem } from './systems/ExplosionSystem';
+import { GameConfig } from './config/GameConfig';
+import { StadiumLights } from './components/lighting/StadiumLights';
+import { MatchSystemIntegration } from './systems/MatchSystemIntegration';
 
-const canvas = document.getElementById('renderCanvas');
-const engine = new BABYLON.Engine(canvas);
+const canvas = document.getElementById('renderCanvas') as HTMLCanvasElement;
+const engine = new BABYLON.Engine(canvas, true);
 
 const initGame = async function () {
     // Initialize core systems

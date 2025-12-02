@@ -1,12 +1,18 @@
 import * as BABYLON from 'babylonjs';
-import { GameConfig } from '../config/GameConfig.js';
+import { GameConfig } from '../config/GameConfig';
 
 export class EffectsSystem {
-    constructor(scene) {
+    scene: BABYLON.Scene;
+    decals: BABYLON.Mesh[];
+    corpses: BABYLON.Mesh[];
+    bloodMaterial: BABYLON.StandardMaterial;
+    corpseMaterial: BABYLON.StandardMaterial;
+
+    constructor(scene: BABYLON.Scene) {
         this.scene = scene;
         this.decals = [];
         this.corpses = [];
-        
+
         // Create materials
         this.bloodMaterial = new BABYLON.StandardMaterial("bloodMaterial", scene);
         this.bloodMaterial.diffuseColor = new BABYLON.Color3(0.5, 0, 0);
@@ -18,11 +24,17 @@ export class EffectsSystem {
         this.corpseMaterial.alpha = GameConfig.EffectsConfig.corpses.fadeStep;
     }
 
-    createBloodDecal(position, normal) {
+    createBloodDecal(position: BABYLON.Vector3, normal: BABYLON.Vector3): BABYLON.Mesh {
         const config = GameConfig.EffectsConfig.decals;
-        
+
+        const ground = this.scene.getMeshByName("ground");
+        if (!ground) {
+            console.warn("Ground mesh not found for decal creation");
+            return new BABYLON.Mesh("dummy", this.scene);
+        }
+
         // Create a decal at the collision point
-        const decal = BABYLON.MeshBuilder.CreateDecal("bloodDecal", this.scene.getMeshByName("ground"), {
+        const decal = BABYLON.MeshBuilder.CreateDecal("bloodDecal", ground as BABYLON.AbstractMesh, {
             position: position,
             normal: normal || new BABYLON.Vector3(0, 1, 0),
             size: new BABYLON.Vector3(config.defaultSize, config.defaultSize, config.defaultSize),
@@ -43,15 +55,15 @@ export class EffectsSystem {
         // Limit the number of decals
         if (this.decals.length > config.maxCount) {
             const oldestDecal = this.decals.shift();
-            oldestDecal.dispose();
+            if (oldestDecal) oldestDecal.dispose();
         }
 
         return decal;
     }
 
-    createCorpse(deadBall) {
+    createCorpse(deadBall: BABYLON.AbstractMesh): BABYLON.Mesh {
         const config = GameConfig.EffectsConfig.corpses;
-        
+
         // Create a flattened sphere to represent the corpse
         const corpse = BABYLON.MeshBuilder.CreateSphere("corpse", {
             diameter: 1,
@@ -88,7 +100,7 @@ export class EffectsSystem {
         // Limit the number of corpses
         if (this.corpses.length > config.maxCount) {
             const oldestCorpse = this.corpses.shift();
-            oldestCorpse.dispose();
+            if (oldestCorpse) oldestCorpse.dispose();
         }
 
         // Fade out the corpse over time
@@ -103,14 +115,16 @@ export class EffectsSystem {
                     this.corpses.splice(index, 1);
                 }
             } else {
-                corpse.material.alpha = alpha;
+                if (corpse.material) {
+                    corpse.material.alpha = alpha;
+                }
             }
         }, config.fadeTime);
 
         return corpse;
     }
 
-    createCollisionEffect(position, normal, intensity) {
+    createCollisionEffect(position: BABYLON.Vector3, normal: BABYLON.Vector3, intensity: number) {
         // Create both a blood decal and particle effect
         this.createBloodDecal(position, normal);
 

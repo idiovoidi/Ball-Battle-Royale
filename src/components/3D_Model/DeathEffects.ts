@@ -1,28 +1,32 @@
 import * as BABYLON from 'babylonjs';
+import { TrackedEntity } from '../../systems/EntityTrackerSystem';
 
 export class DeathEffects {
-    constructor(scene) {
+    scene: BABYLON.Scene;
+    fragments: BABYLON.Mesh[];
+
+    constructor(scene: BABYLON.Scene) {
         this.scene = scene;
         this.fragments = [];
     }
 
-    createShatterEffect(entity) {
-        const { mesh, eyes, mouth } = entity;
+    createShatterEffect(entity: TrackedEntity) {
+        const { mesh, eyes, mouth } = entity as any; // Casting to any for now as TrackedEntity might not have eyes/mouth yet
         if (!mesh || mesh.isDisposed()) return;
 
         const position = mesh.position.clone();
-        const color = mesh.material ? mesh.material.diffuseColor.clone() : new BABYLON.Color3(1, 1, 1);
+        const color = mesh.material instanceof BABYLON.StandardMaterial ? mesh.material.diffuseColor.clone() : new BABYLON.Color3(1, 1, 1);
 
         // Create fragments first
-        const fragmentPromises = [];
+        const fragmentPromises: Promise<BABYLON.Mesh | null>[] = [];
         for (let i = 0; i < 8; i++) {
             fragmentPromises.push(this.createFragment(position, color));
         }
 
         // Handle eye debris
-        const eyePromises = [];
+        const eyePromises: Promise<any>[] = [];
         if (eyes) {
-            eyes.forEach(eye => {
+            eyes.forEach((eye: any) => {
                 if (eye && eye.eyeWhite && !eye.eyeWhite.isDisposed()) {
                     eyePromises.push(this.createEyeDebris(eye));
                 }
@@ -50,7 +54,7 @@ export class DeathEffects {
         });
     }
 
-    createFragment(position, color, scale = 1) {
+    createFragment(position: BABYLON.Vector3, color: BABYLON.Color3, scale: number = 1): Promise<BABYLON.Mesh | null> {
         return new Promise((resolve) => {
             const fragment = BABYLON.MeshBuilder.CreatePolyhedron('fragment', {
                 type: Math.floor(Math.random() * 4),
@@ -58,7 +62,7 @@ export class DeathEffects {
             }, this.scene);
 
             fragment.position = position.clone();
-            
+
             fragment.rotation = new BABYLON.Vector3(
                 Math.random() * Math.PI * 2,
                 Math.random() * Math.PI * 2,
@@ -122,7 +126,7 @@ export class DeathEffects {
         });
     }
 
-    createEyeDebris(eye) {
+    createEyeDebris(eye: any): Promise<any> {
         return new Promise((resolve) => {
             const { eyeWhite, pupil } = eye;
             if (!eyeWhite || !pupil || eyeWhite.isDisposed() || pupil.isDisposed()) {

@@ -1,10 +1,15 @@
 import * as BABYLON from 'babylonjs';
 import * as CANNON from 'cannon-es';
-import { GroundTexture } from '../components/textures/GroundTexture.js';
-import { StadiumLights } from '../components/lighting/StadiumLights.js';
+import { GroundTexture } from '../components/textures/GroundTexture';
+import { StadiumLights } from '../components/lighting/StadiumLights';
 
 export class SceneSystem {
-    constructor(engine) {
+    engine: BABYLON.Engine;
+    scene: BABYLON.Scene;
+    groundTexture: GroundTexture;
+    stadiumLights: StadiumLights;
+
+    constructor(engine: BABYLON.Engine) {
         this.engine = engine;
         this.scene = this.createScene();
         this.setupPhysics();
@@ -16,7 +21,7 @@ export class SceneSystem {
 
     createScene() {
         const scene = new BABYLON.Scene(this.engine);
-        scene.clearColor = new BABYLON.Color3(0.1, 0.1, 0.2); // Dark blue-ish background
+        scene.clearColor = new BABYLON.Color4(0.1, 0.1, 0.2, 1); // Dark blue-ish background
         return scene;
     }
 
@@ -24,14 +29,16 @@ export class SceneSystem {
         const gravityVector = new BABYLON.Vector3(0, -9.81, 0);
         const physicsPlugin = new BABYLON.CannonJSPlugin(true, 10, CANNON);
         this.scene.enablePhysics(gravityVector, physicsPlugin);
-        
+
         // Enable collision detection
         this.scene.collisionsEnabled = true;
-        
+
         // Configure physics engine
         const physicsEngine = this.scene.getPhysicsEngine();
-        physicsEngine.setTimeStep(1/60);
-        
+        if (physicsEngine) {
+            physicsEngine.setTimeStep(1 / 60);
+        }
+
         // Enable debug mode in development
         if (process.env.NODE_ENV === 'development') {
             this.scene.debugLayer.show();
@@ -45,17 +52,19 @@ export class SceneSystem {
             height: 20,
             subdivisions: 20  // Increased for better texture detail
         }, this.scene);
-        
+
         // Create and configure ground material
         const groundMaterial = new BABYLON.StandardMaterial('groundMat', this.scene);
         groundMaterial.diffuseTexture = this.groundTexture.getProceduralTexture();
         groundMaterial.bumpTexture = this.groundTexture.getProceduralTexture();
-        groundMaterial.bumpTexture.level = 0.4; // Increased bump for wood grain
+        if (groundMaterial.bumpTexture) {
+            groundMaterial.bumpTexture.level = 0.4; // Increased bump for wood grain
+        }
         groundMaterial.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05); // Less specular for wood
         groundMaterial.specularPower = 64; // Sharper specular highlights
         groundMaterial.emissiveColor = new BABYLON.Color3(0.02, 0.01, 0); // Subtle warm glow
         ground.material = groundMaterial;
-        
+
         // Add physics
         ground.physicsImpostor = new BABYLON.PhysicsImpostor(
             ground,
@@ -108,4 +117,4 @@ export class SceneSystem {
             this.stadiumLights.dispose();
         }
     }
-} 
+}

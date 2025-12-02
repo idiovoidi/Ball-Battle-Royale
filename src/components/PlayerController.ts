@@ -1,7 +1,15 @@
 import * as BABYLON from 'babylonjs';
+import { TrackedEntity } from '../systems/EntityTrackerSystem';
 
 export class PlayerController {
-    constructor(scene, entity, camera) {
+    scene: BABYLON.Scene;
+    entity: TrackedEntity;
+    camera: BABYLON.Camera;
+    inputMap: { [key: string]: boolean };
+    speed: number;
+    observer: BABYLON.Observer<BABYLON.Scene> | null;
+
+    constructor(scene: BABYLON.Scene, entity: TrackedEntity, camera: BABYLON.Camera) {
         this.scene = scene;
         this.entity = entity;
         this.camera = camera;

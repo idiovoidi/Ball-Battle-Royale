@@ -4,11 +4,66 @@
  * Handles match lifecycle, state management, phase transitions, and win conditions
  * for autonomous ball battle royale matches.
  */
+
+import { EntityTrackerSystem, TrackedEntity } from './EntityTrackerSystem';
+import { HealthSystem } from './HealthSystem';
+
+export interface MatchStatistics {
+    totalDamage: number;
+    collisions: number;
+    eliminations: number;
+    longestSurvival: number;
+    matchDuration: number;
+}
+
+export interface MatchState {
+    phase: 'waiting' | 'spawning' | 'combat' | 'endgame' | 'finished';
+    startTime: number | null;
+    endTime: number | null;
+    pausedTime: number | null;
+    totalPausedDuration: number;
+    participants: any[];
+    eliminated: any[];
+    winner: any | null;
+    isPaused: boolean;
+    statistics: MatchStatistics;
+}
+
+export interface MatchConfig {
+    entities: {
+        count: number;
+        spawnPattern: string;
+        healthRange: { min: number; max: number };
+    };
+    arena: {
+        type: string;
+        size: number;
+        obstacles: any[];
+    };
+    rules: {
+        timeLimit: number;
+        eliminationMode: string;
+        winCondition: string;
+    };
+    spectator: {
+        defaultCamera: string;
+        replayBuffer: number;
+        highlightThreshold: number;
+    };
+}
+
 export class MatchSystem {
-    constructor(entityTracker, healthSystem) {
+    entityTracker: EntityTrackerSystem;
+    healthSystem: HealthSystem;
+    state: MatchState;
+    config: MatchConfig;
+    eventListeners: Map<string, Function[]>;
+    phaseHandlers: { [key: string]: () => void };
+
+    constructor(entityTracker: EntityTrackerSystem, healthSystem: HealthSystem) {
         this.entityTracker = entityTracker;
         this.healthSystem = healthSystem;
-        
+
         // Match state
         this.state = {
             phase: 'waiting', // 'waiting', 'spawning', 'combat', 'endgame', 'finished'
@@ -55,7 +110,7 @@ export class MatchSystem {
 
         // Event listeners
         this.eventListeners = new Map();
-        
+
         // Phase transition handlers
         this.phaseHandlers = {
             'waiting': this._handleWaitingPhase.bind(this),
@@ -74,7 +129,7 @@ export class MatchSystem {
      * @param {Object} matchConfig - Match configuration object
      * @returns {boolean} - Success status
      */
-    startMatch(matchConfig = {}) {
+    startMatch(matchConfig: Partial<MatchConfig> = {}): boolean {
         try {
             // Validate and merge configuration
             const validatedConfig = this._validateAndMergeConfig(matchConfig);
@@ -84,19 +139,19 @@ export class MatchSystem {
 
             // Reset match state
             this._resetMatchState();
-            
+
             // Apply configuration
             this.config = { ...this.config, ...matchConfig };
-            
+
             // Initialize match
             this.state.phase = 'spawning';
             this.state.startTime = Date.now();
-            
+
             // Emit match started event
             this._emitEvent('matchStarted', { config: this.config });
-            
+
             return true;
-        } catch (error) {
+        } catch (error: any) {
             console.error('Failed to start match:', error);
             this._emitEvent('matchError', { error: error.message });
             return false;
@@ -108,7 +163,7 @@ export class MatchSystem {
      * @param {Object} winner - The winning entity (optional)
      * @returns {boolean} - Success status
      */
-    endMatch(winner = null) {
+    endMatch(winner: any = null): boolean {
         try {
             if (this.state.phase === 'finished') {
                 return false; // Match already ended
@@ -117,19 +172,19 @@ export class MatchSystem {
             this.state.phase = 'finished';
             this.state.endTime = Date.now();
             this.state.winner = winner;
-            
+
             // Calculate final statistics
             this._calculateFinalStatistics();
-            
+
             // Emit match ended event
-            this._emitEvent('matchEnded', { 
+            this._emitEvent('matchEnded', {
                 winner: this.state.winner,
                 statistics: this.state.statistics,
                 duration: this.getMatchDuration()
             });
-            
+
             return true;
-        } catch (error) {
+        } catch (error: any) {
             console.error('Failed to end match:', error);
             this._emitEvent('matchError', { error: error.message });
             return false;
@@ -140,7 +195,7 @@ export class MatchSystem {
      * Pause the current match
      * @returns {boolean} - Success status
      */
-    pauseMatch() {
+    pauseMatch(): boolean {
         try {
             if (this.state.isPaused || this.state.phase === 'finished' || this.state.phase === 'waiting') {
                 return false;
@@ -148,9 +203,9 @@ export class MatchSystem {
 
             this.state.isPaused = true;
             this.state.pausedTime = Date.now();
-            
+
             this._emitEvent('matchPaused', { pausedAt: this.state.pausedTime });
-            
+
             return true;
         } catch (error) {
             console.error('Failed to pause match:', error);
@@ -162,9 +217,9 @@ export class MatchSystem {
      * Resume the paused match
      * @returns {boolean} - Success status
      */
-    resumeMatch() {
+    resumeMatch(): boolean {
         try {
-            if (!this.state.isPaused) {
+            if (!this.state.isPaused || !this.state.pausedTime) {
                 return false;
             }
 
@@ -172,9 +227,9 @@ export class MatchSystem {
             this.state.totalPausedDuration += pauseDuration;
             this.state.isPaused = false;
             this.state.pausedTime = null;
-            
+
             this._emitEvent('matchResumed', { pauseDuration });
-            
+
             return true;
         } catch (error) {
             console.error('Failed to resume match:', error);
@@ -185,7 +240,7 @@ export class MatchSystem {
     /**
      * Reset match to initial state
      */
-    resetMatch() {
+    resetMatch(): void {
         this._resetMatchState();
         this._emitEvent('matchReset');
     }
@@ -194,7 +249,7 @@ export class MatchSystem {
      * Get current match phase
      * @returns {string} - Current phase
      */
-    getCurrentPhase() {
+    getCurrentPhase(): string {
         return this.state.phase;
     }
 
@@ -203,7 +258,7 @@ export class MatchSystem {
      * @param {string} newPhase - Target phase
      * @returns {boolean} - Success status
      */
-    transitionToPhase(newPhase) {
+    transitionToPhase(newPhase: MatchState['phase']): boolean {
         try {
             if (!this._isValidPhaseTransition(this.state.phase, newPhase)) {
                 throw new Error(`Invalid phase transition from ${this.state.phase} to ${newPhase}`);
@@ -211,9 +266,9 @@ export class MatchSystem {
 
             const oldPhase = this.state.phase;
             this.state.phase = newPhase;
-            
+
             this._emitEvent('phaseTransition', { from: oldPhase, to: newPhase });
-            
+
             return true;
         } catch (error) {
             console.error('Failed to transition phase:', error);
@@ -225,12 +280,12 @@ export class MatchSystem {
      * Check win conditions and determine if match should end
      * @returns {Object} - Win condition result
      */
-    checkWinConditions() {
+    checkWinConditions(): { shouldEnd: boolean; winner: any; reason: string | null } {
         const activeEntities = this._getActiveEntities();
         const result = {
             shouldEnd: false,
-            winner: null,
-            reason: null
+            winner: null as any,
+            reason: null as string | null
         };
 
         // Check last standing condition
@@ -244,11 +299,11 @@ export class MatchSystem {
         if (this.config.rules.timeLimit && this.getMatchDuration() >= this.config.rules.timeLimit) {
             result.shouldEnd = true;
             result.reason = 'time_limit';
-            
+
             // Winner is entity with highest health
             if (activeEntities.length > 0) {
-                result.winner = activeEntities.reduce((highest, entity) => 
-                    entity.health > highest.health ? entity : highest
+                result.winner = activeEntities.reduce((highest, entity) =>
+                    (entity.health || 0) > (highest.health || 0) ? entity : highest
                 );
             }
         }
@@ -261,7 +316,7 @@ export class MatchSystem {
      * @param {number} entityId - ID of entity to eliminate
      * @returns {boolean} - Success status
      */
-    eliminateEntity(entityId) {
+    eliminateEntity(entityId: number): boolean {
         try {
             const entity = this.entityTracker.getEntityById(entityId);
             if (!entity) {
@@ -273,18 +328,18 @@ export class MatchSystem {
                 const eliminationData = {
                     id: entityId,
                     eliminatedAt: Date.now(),
-                    survivalTime: Date.now() - this.state.startTime - this.state.totalPausedDuration,
+                    survivalTime: Date.now() - (this.state.startTime || 0) - this.state.totalPausedDuration,
                     finalHealth: entity.health || 0
                 };
-                
+
                 this.state.eliminated.push(eliminationData);
                 this.state.statistics.eliminations++;
-                
+
                 // Update longest survival time
                 if (eliminationData.survivalTime > this.state.statistics.longestSurvival) {
                     this.state.statistics.longestSurvival = eliminationData.survivalTime;
                 }
-                
+
                 this._emitEvent('entityEliminated', eliminationData);
             }
 
@@ -300,7 +355,7 @@ export class MatchSystem {
      * @param {Object} config - New configuration
      * @returns {boolean} - Success status
      */
-    setMatchConfig(config) {
+    setMatchConfig(config: Partial<MatchConfig>): boolean {
         try {
             const validatedConfig = this._validateAndMergeConfig(config);
             if (!validatedConfig.isValid) {
@@ -309,7 +364,7 @@ export class MatchSystem {
 
             this.config = { ...this.config, ...config };
             this._emitEvent('configUpdated', { config: this.config });
-            
+
             return true;
         } catch (error) {
             console.error('Failed to set match config:', error);
@@ -336,21 +391,21 @@ export class MatchSystem {
      * Get match duration in milliseconds
      * @returns {number} - Duration in ms
      */
-    getMatchDuration() {
+    getMatchDuration(): number {
         if (!this.state.startTime) return 0;
-        
+
         const endTime = this.state.endTime || Date.now();
-        const pausedDuration = this.state.isPaused 
+        const pausedDuration = this.state.isPaused && this.state.pausedTime
             ? this.state.totalPausedDuration + (Date.now() - this.state.pausedTime)
             : this.state.totalPausedDuration;
-            
+
         return endTime - this.state.startTime - pausedDuration;
     }
 
     /**
      * Update match state (called each frame)
      */
-    update() {
+    update(): void {
         if (this.state.isPaused || this.state.phase === 'finished' || this.state.phase === 'waiting') {
             return;
         }
@@ -373,11 +428,11 @@ export class MatchSystem {
      * @param {string} event - Event name
      * @param {Function} callback - Callback function
      */
-    addEventListener(event, callback) {
+    addEventListener(event: string, callback: Function): void {
         if (!this.eventListeners.has(event)) {
             this.eventListeners.set(event, []);
         }
-        this.eventListeners.get(event).push(callback);
+        this.eventListeners.get(event)!.push(callback);
     }
 
     /**
@@ -385,7 +440,7 @@ export class MatchSystem {
      * @param {string} event - Event name
      * @param {Function} callback - Callback function
      */
-    removeEventListener(event, callback) {
+    removeEventListener(event: string, callback: Function): void {
         const listeners = this.eventListeners.get(event);
         if (listeners) {
             const index = listeners.indexOf(callback);
@@ -401,7 +456,7 @@ export class MatchSystem {
      * Reset match state to initial values
      * @private
      */
-    _resetMatchState() {
+    _resetMatchState(): void {
         this.state = {
             phase: 'waiting',
             startTime: null,
@@ -428,9 +483,9 @@ export class MatchSystem {
      * @param {Object} config - Configuration to validate
      * @returns {Object} - Validation result
      */
-    _validateAndMergeConfig(config) {
-        const errors = [];
-        
+    _validateAndMergeConfig(config: any): { isValid: boolean; errors: string[] } {
+        const errors: string[] = [];
+
         // Validate entity configuration
         if (config.entities) {
             if (config.entities.count && (config.entities.count < 2 || config.entities.count > 100)) {
@@ -480,8 +535,8 @@ export class MatchSystem {
      * @param {string} to - Target phase
      * @returns {boolean} - Is valid transition
      */
-    _isValidPhaseTransition(from, to) {
-        const validTransitions = {
+    _isValidPhaseTransition(from: string, to: string): boolean {
+        const validTransitions: { [key: string]: string[] } = {
             'waiting': ['spawning'],
             'spawning': ['combat'],
             'combat': ['endgame', 'finished'],
@@ -497,13 +552,13 @@ export class MatchSystem {
      * @private
      * @returns {Array} - Active entities
      */
-    _getActiveEntities() {
+    _getActiveEntities(): TrackedEntity[] {
         const allEntities = this.entityTracker.getAllEntities();
         const eliminatedIds = new Set(this.state.eliminated.map(e => e.id));
-        
-        return allEntities.filter(entity => 
-            !eliminatedIds.has(entity.id) && 
-            entity.health > 0
+
+        return allEntities.filter(entity =>
+            !eliminatedIds.has(entity.id) &&
+            (entity.health || 0) > 0
         );
     }
 
@@ -511,14 +566,14 @@ export class MatchSystem {
      * Calculate final match statistics
      * @private
      */
-    _calculateFinalStatistics() {
+    _calculateFinalStatistics(): void {
         this.state.statistics.matchDuration = this.getMatchDuration();
-        
+
         // Update longest survival if match ended naturally
         if (this.state.eliminated.length > 0) {
             const longestSurvival = Math.max(...this.state.eliminated.map(e => e.survivalTime));
             this.state.statistics.longestSurvival = Math.max(
-                this.state.statistics.longestSurvival, 
+                this.state.statistics.longestSurvival,
                 longestSurvival
             );
         }
@@ -530,7 +585,7 @@ export class MatchSystem {
      * @param {string} event - Event name
      * @param {Object} data - Event data
      */
-    _emitEvent(event, data = {}) {
+    _emitEvent(event: string, data: any = {}): void {
         const listeners = this.eventListeners.get(event);
         if (listeners) {
             listeners.forEach(callback => {
@@ -549,7 +604,7 @@ export class MatchSystem {
      * Handle waiting phase
      * @private
      */
-    _handleWaitingPhase() {
+    _handleWaitingPhase(): void {
         // Waiting phase - no automatic transitions
     }
 
@@ -557,7 +612,7 @@ export class MatchSystem {
      * Handle spawning phase
      * @private
      */
-    _handleSpawningPhase() {
+    _handleSpawningPhase(): void {
         // Transition to combat after entities are spawned
         const activeEntities = this._getActiveEntities();
         if (activeEntities.length >= this.config.entities.count) {
@@ -569,9 +624,9 @@ export class MatchSystem {
      * Handle combat phase
      * @private
      */
-    _handleCombatPhase() {
+    _handleCombatPhase(): void {
         const activeEntities = this._getActiveEntities();
-        
+
         // Transition to endgame when few entities remain
         if (activeEntities.length <= Math.max(2, Math.floor(this.config.entities.count * 0.1))) {
             this.transitionToPhase('endgame');
@@ -582,7 +637,7 @@ export class MatchSystem {
      * Handle endgame phase
      * @private
      */
-    _handleEndgamePhase() {
+    _handleEndgamePhase(): void {
         // Endgame phase - win conditions will be checked in update loop
     }
 
@@ -590,7 +645,7 @@ export class MatchSystem {
      * Handle finished phase
      * @private
      */
-    _handleFinishedPhase() {
+    _handleFinishedPhase(): void {
         // Match is finished - no further processing
     }
 }

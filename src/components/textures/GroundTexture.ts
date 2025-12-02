@@ -1,7 +1,9 @@
 import * as BABYLON from 'babylonjs';
 
 export class GroundTexture {
-    constructor(scene) {
+    proceduralTexture: BABYLON.ProceduralTexture;
+
+    constructor(scene: BABYLON.Scene) {
         // Create a procedural texture with 512x512 resolution for more detail
         this.proceduralTexture = new BABYLON.ProceduralTexture(
             "groundTexture",
@@ -97,4 +99,4 @@ export class GroundTexture {
             this.proceduralTexture.dispose();
         }
     }
-} 
+}

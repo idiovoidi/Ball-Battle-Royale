@@ -2,14 +2,38 @@
  * MatchSystemIntegration - Integration of MatchSystem with game systems
  */
 
-import { MatchSystem } from './MatchSystem.js';
-import { GameConfig } from '../config/GameConfig.js';
-import { PlayerController } from '../components/PlayerController.js';
-import { GameUI } from '../components/GameUI.js';
+import { MatchSystem } from './MatchSystem';
+import { GameConfig } from '../config/GameConfig';
+import { PlayerController } from '../components/PlayerController';
+import { GameUI } from '../components/GameUI';
 import * as BABYLON from 'babylonjs';
+import { EntityTrackerSystem } from './EntityTrackerSystem';
+import { HealthSystem } from './HealthSystem';
+import { CollisionSystem } from './CollisionSystem';
+import { RollingBallSystem } from '../components/rollingBall';
+import { CameraSystem } from './CameraSystem';
 
 export class MatchSystemIntegration {
-    constructor(scene, entityTracker, healthSystem, collisionSystem, ballSystem, cameraSystem) {
+    scene: BABYLON.Scene;
+    entityTracker: EntityTrackerSystem;
+    healthSystem: HealthSystem;
+    collisionSystem: CollisionSystem;
+    ballSystem: RollingBallSystem;
+    cameraSystem: CameraSystem;
+    ui: GameUI;
+    matchSystem: MatchSystem;
+    isMatchActive: boolean;
+    playerController: PlayerController | null;
+    playerId: string | null;
+
+    constructor(
+        scene: BABYLON.Scene,
+        entityTracker: EntityTrackerSystem,
+        healthSystem: HealthSystem,
+        collisionSystem: CollisionSystem,
+        ballSystem: RollingBallSystem,
+        cameraSystem: CameraSystem
+    ) {
         this.scene = scene;
         this.entityTracker = entityTracker;
         this.healthSystem = healthSystem;
@@ -40,19 +64,23 @@ export class MatchSystemIntegration {
      */
     setupEventHandlers() {
         // Listen for entity eliminations from health system
-        this.healthSystem.addEventListener?.('entityDeath', (data) => {
-            if (this.isMatchActive) {
-                this.matchSystem.eliminateEntity(data.entityId);
-            }
-        });
+        if (this.healthSystem.addEventListener) {
+            this.healthSystem.addEventListener('entityDeath', (data: any) => {
+                if (this.isMatchActive) {
+                    this.matchSystem.eliminateEntity(data.entityId);
+                }
+            });
+        }
 
         // Listen for collision events to update match statistics
-        this.collisionSystem.addEventListener?.('collision', (data) => {
-            if (this.isMatchActive) {
-                this.matchSystem.state.statistics.collisions++;
-                this.matchSystem.state.statistics.totalDamage += data.damage || 0;
-            }
-        });
+        if (this.collisionSystem.addEventListener) {
+            this.collisionSystem.addEventListener('collision', (data: any) => {
+                if (this.isMatchActive) {
+                    this.matchSystem.state.statistics.collisions++;
+                    this.matchSystem.state.statistics.totalDamage += data.damage || 0;
+                }
+            });
+        }
 
         // Listen for match events
         this.matchSystem.addEventListener('matchStarted', this.onMatchStarted.bind(this));
@@ -254,7 +282,7 @@ export class MatchSystemIntegration {
      * @param {string} pattern - Spawn pattern
      * @returns {BABYLON.Vector3} - Spawn position
      */
-    calculateSpawnPosition(index, total, pattern) {
+    calculateSpawnPosition(index: number, total: number, pattern: string) {
         const spawnAreaSize = 15; // Default from GameConfig
         const spawnHeight = 4; // Default from GameConfig
 
@@ -292,7 +320,7 @@ export class MatchSystemIntegration {
      */
     getActiveEntities() {
         const allEntities = this.entityTracker.getAllEntities();
-        const eliminatedIds = new Set(this.matchSystem.state.eliminated.map(e => e.id));
+        const eliminatedIds = new Set(this.matchSystem.state.eliminated.map((e: any) => e.id));
 
         return allEntities.filter(entity =>
             !eliminatedIds.has(entity.id) &&
@@ -306,7 +334,7 @@ export class MatchSystemIntegration {
      * Handle match started event
      * @private
      */
-    onMatchStarted(data) {
+    onMatchStarted(data: any) {
         console.log('Match started:', data);
     }
 
@@ -314,7 +342,7 @@ export class MatchSystemIntegration {
      * Handle match ended event
      * @private
      */
-    onMatchEnded(data) {
+    onMatchEnded(data: any) {
         console.log('Match ended:', data);
         this.isMatchActive = false;
 
@@ -331,7 +359,7 @@ export class MatchSystemIntegration {
      * Handle phase transition event
      * @private
      */
-    onPhaseTransition(data) {
+    onPhaseTransition(data: any) {
         console.log(`Phase transition: ${data.from} -> ${data.to}`);
     }
 
@@ -339,7 +367,7 @@ export class MatchSystemIntegration {
      * Handle entity elimination event
      * @private
      */
-    onEntityEliminated(data) {
+    onEntityEliminated(data: any) {
         console.log(`Entity ${data.id} eliminated`);
 
         if (data.id === this.playerId) {

@@ -1,6 +1,6 @@
 // Higher-order function for handling method errors
-export function withErrorHandling(fn, name) {
-    return function (...args) {
+export function withErrorHandling(fn: Function, name: string) {
+    return function (this: any, ...args: any[]) {
         try {
             return fn.apply(this, args);
         } catch (error) {
@@ -11,8 +11,8 @@ export function withErrorHandling(fn, name) {
 }
 
 // Higher-order function for checking if entity is valid
-export function withEntityValidation(fn, name) {
-    return function (entity, ...args) {
+export function withEntityValidation(fn: Function, name: string) {
+    return function (this: any, entity: any, ...args: any[]) {
         if (!entity || !entity.mesh || entity.mesh.isDisposed() || !entity.id) {
             console.warn(`Invalid entity in ${name}`);
             return null;
@@ -22,8 +22,8 @@ export function withEntityValidation(fn, name) {
 }
 
 // Higher-order function for checking if scene is valid
-export function withSceneValidation(fn, name) {
-    return function (...args) {
+export function withSceneValidation(fn: Function, name: string) {
+    return function (this: any, ...args: any[]) {
         if (!this.scene || this.scene.isDisposed) {
             console.warn(`Invalid scene in ${name}`);
             return null;
@@ -33,13 +33,13 @@ export function withSceneValidation(fn, name) {
 }
 
 // Higher-order function for cleaning up resources
-export function withSafeDisposal(fn, name) {
-    return function (...args) {
+export function withSafeDisposal(fn: Function, name: string) {
+    return function (this: any, ...args: any[]) {
         try {
             return fn.apply(this, args);
         } finally {
             if (this.disposables) {
-                this.disposables.forEach(disposable => {
+                this.disposables.forEach((disposable: any) => {
                     try {
                         if (disposable && !disposable.isDisposed()) {
                             if (disposable.physicsImpostor) {
@@ -60,8 +60,8 @@ export function withSafeDisposal(fn, name) {
 }
 
 // Higher-order function for tracking disposable resources
-export function withResourceTracking(fn, name) {
-    return function (...args) {
+export function withResourceTracking(fn: Function, name: string) {
+    return function (this: any, ...args: any[]) {
         const result = fn.apply(this, args);
         if (result && typeof result === 'object') {
             if (Array.isArray(result)) {
