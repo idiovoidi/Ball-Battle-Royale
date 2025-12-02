@@ -1,19 +1,19 @@
-import * as BABYLON from 'babylonjs';
+import * as BABYLON from "babylonjs";
 
 export class GroundTexture {
-    proceduralTexture: BABYLON.ProceduralTexture;
+  proceduralTexture: BABYLON.ProceduralTexture;
 
-    constructor(scene: BABYLON.Scene) {
-        // Create a procedural texture with 512x512 resolution for more detail
-        this.proceduralTexture = new BABYLON.ProceduralTexture(
-            "groundTexture",
-            512,
-            "groundShader",
-            scene
-        );
+  constructor(scene: BABYLON.Scene) {
+    // Create a procedural texture with 512x512 resolution for more detail
+    this.proceduralTexture = new BABYLON.ProceduralTexture(
+      "groundTexture",
+      512,
+      "groundShader",
+      scene,
+    );
 
-        // Define the shader for our ground texture
-        BABYLON.Effect.ShadersStore["groundShaderPixelShader"] = `
+    // Define the shader for our ground texture
+    BABYLON.Effect.ShadersStore["groundShaderPixelShader"] = `
             precision highp float;
             
             // Input
@@ -85,18 +85,21 @@ export class GroundTexture {
             }
         `;
 
-        // Set uniforms with much lighter brown base color
-        this.proceduralTexture.setFloat("time", 0);
-        this.proceduralTexture.setColor3("baseColor", new BABYLON.Color3(0.55, 0.35, 0.2));
-    }
+    // Set uniforms with much lighter brown base color
+    this.proceduralTexture.setFloat("time", 0);
+    this.proceduralTexture.setColor3(
+      "baseColor",
+      new BABYLON.Color3(0.55, 0.35, 0.2),
+    );
+  }
 
-    getProceduralTexture() {
-        return this.proceduralTexture;
-    }
+  getProceduralTexture() {
+    return this.proceduralTexture;
+  }
 
-    dispose() {
-        if (this.proceduralTexture) {
-            this.proceduralTexture.dispose();
-        }
+  dispose() {
+    if (this.proceduralTexture) {
+      this.proceduralTexture.dispose();
     }
+  }
 }

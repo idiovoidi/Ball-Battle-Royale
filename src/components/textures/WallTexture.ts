@@ -1,19 +1,19 @@
-import * as BABYLON from 'babylonjs';
+import * as BABYLON from "babylonjs";
 
 export class WallTexture {
-    proceduralTexture: BABYLON.ProceduralTexture;
+  proceduralTexture: BABYLON.ProceduralTexture;
 
-    constructor(scene: BABYLON.Scene) {
-        // Create a procedural texture with 256x256 resolution
-        this.proceduralTexture = new BABYLON.ProceduralTexture(
-            "wallTexture",
-            256,
-            "wallShader",
-            scene
-        );
+  constructor(scene: BABYLON.Scene) {
+    // Create a procedural texture with 256x256 resolution
+    this.proceduralTexture = new BABYLON.ProceduralTexture(
+      "wallTexture",
+      256,
+      "wallShader",
+      scene,
+    );
 
-        // Define the shader for our wall texture
-        BABYLON.Effect.ShadersStore["wallShaderPixelShader"] = `
+    // Define the shader for our wall texture
+    BABYLON.Effect.ShadersStore["wallShaderPixelShader"] = `
             precision highp float;
             
             // Input
@@ -64,18 +64,21 @@ export class WallTexture {
             }
         `;
 
-        // Set uniforms
-        this.proceduralTexture.setFloat("time", 0);
-        this.proceduralTexture.setColor3("baseColor", new BABYLON.Color3(0.5, 0.5, 0.5));
-    }
+    // Set uniforms
+    this.proceduralTexture.setFloat("time", 0);
+    this.proceduralTexture.setColor3(
+      "baseColor",
+      new BABYLON.Color3(0.5, 0.5, 0.5),
+    );
+  }
 
-    getProceduralTexture() {
-        return this.proceduralTexture;
-    }
+  getProceduralTexture() {
+    return this.proceduralTexture;
+  }
 
-    dispose() {
-        if (this.proceduralTexture) {
-            this.proceduralTexture.dispose();
-        }
+  dispose() {
+    if (this.proceduralTexture) {
+      this.proceduralTexture.dispose();
     }
+  }
 }
