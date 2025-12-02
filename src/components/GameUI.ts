@@ -1,6 +1,13 @@
 import * as BABYLON from 'babylonjs';
 import * as GUI from 'babylonjs-gui';
 
+export interface HUDState {
+    time?: number;
+    score?: number;
+    aliveCount?: number;
+    health?: number;
+}
+
 export class GameUI {
     scene: BABYLON.Scene;
     advancedTexture: GUI.AdvancedDynamicTexture;
@@ -62,22 +69,54 @@ export class GameUI {
         hudPanel.addRowDefinition(0.1);
         hudPanel.addRowDefinition(0.9);
 
+        // Top Left: Alive Count & Health
+        const topLeftPanel = new GUI.StackPanel();
+        topLeftPanel.isVertical = false;
+        topLeftPanel.horizontalAlignment = GUI.Control.HORIZONTAL_ALIGNMENT_LEFT;
+        hudPanel.addControl(topLeftPanel, 0, 0);
+
         const aliveText = new GUI.TextBlock();
         aliveText.text = "Alive: --";
         aliveText.color = "white";
         aliveText.fontSize = 24;
+        aliveText.width = "150px";
         aliveText.textHorizontalAlignment = GUI.Control.HORIZONTAL_ALIGNMENT_LEFT;
         aliveText.paddingLeft = "20px";
-        hudPanel.addControl(aliveText, 0, 0);
+        topLeftPanel.addControl(aliveText);
         this.hudElements['alive'] = aliveText;
+
+        const healthText = new GUI.TextBlock();
+        healthText.text = "HP: --";
+        healthText.color = "green";
+        healthText.fontSize = 24;
+        healthText.width = "150px";
+        healthText.textHorizontalAlignment = GUI.Control.HORIZONTAL_ALIGNMENT_LEFT;
+        topLeftPanel.addControl(healthText);
+        this.hudElements['health'] = healthText;
+
+        // Top Right: Time & Score
+        const topRightPanel = new GUI.StackPanel();
+        topRightPanel.isVertical = false;
+        topRightPanel.horizontalAlignment = GUI.Control.HORIZONTAL_ALIGNMENT_RIGHT;
+        hudPanel.addControl(topRightPanel, 0, 1);
+
+        const scoreText = new GUI.TextBlock();
+        scoreText.text = "Score: 0";
+        scoreText.color = "gold";
+        scoreText.fontSize = 24;
+        scoreText.width = "150px";
+        scoreText.textHorizontalAlignment = GUI.Control.HORIZONTAL_ALIGNMENT_RIGHT;
+        topRightPanel.addControl(scoreText);
+        this.hudElements['score'] = scoreText;
 
         const timeText = new GUI.TextBlock();
         timeText.text = "Time: 00:00";
         timeText.color = "white";
         timeText.fontSize = 24;
+        timeText.width = "150px";
         timeText.textHorizontalAlignment = GUI.Control.HORIZONTAL_ALIGNMENT_RIGHT;
         timeText.paddingRight = "20px";
-        hudPanel.addControl(timeText, 0, 1);
+        topRightPanel.addControl(timeText);
         this.hudElements['time'] = timeText;
 
         this.screens['hud'] = hudPanel;
@@ -99,6 +138,14 @@ export class GameUI {
         resultText.height = "100px";
         panel.addControl(resultText);
         this.hudElements['result'] = resultText;
+
+        const finalScoreText = new GUI.TextBlock();
+        finalScoreText.text = "Score: 0";
+        finalScoreText.color = "gold";
+        finalScoreText.fontSize = 32;
+        finalScoreText.height = "60px";
+        panel.addControl(finalScoreText);
+        this.hudElements['finalScore'] = finalScoreText;
 
         const restartBtn = GUI.Button.CreateSimpleButton("restartBtn", "PLAY AGAIN");
         restartBtn.width = "200px";
@@ -123,20 +170,32 @@ export class GameUI {
         }
     }
 
-    updateHUD(aliveCount: number, timeElapsed: number) {
-        if (this.hudElements['alive']) {
-            this.hudElements['alive'].text = `Alive: ${aliveCount}`;
+    updateHUD(state: HUDState) {
+        if (state.aliveCount !== undefined && this.hudElements['alive']) {
+            this.hudElements['alive'].text = `Alive: ${state.aliveCount}`;
         }
-        if (this.hudElements['time']) {
-            const minutes = Math.floor(timeElapsed / 60000);
-            const seconds = Math.floor((timeElapsed % 60000) / 1000);
+        if (state.time !== undefined && this.hudElements['time']) {
+            const minutes = Math.floor(state.time / 60);
+            const seconds = state.time % 60;
             this.hudElements['time'].text = `Time: ${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+        if (state.score !== undefined && this.hudElements['score']) {
+            this.hudElements['score'].text = `Score: ${state.score}`;
+        }
+        if (state.health !== undefined && this.hudElements['health']) {
+            this.hudElements['health'].text = `HP: ${Math.ceil(state.health)}`;
+            this.hudElements['health'].color = state.health < 30 ? "red" : "green";
         }
     }
 
-    showGameOver(isVictory: boolean) {
+    showGameOver(isVictory: boolean, score: number) {
         this.hudElements['result'].text = isVictory ? "VICTORY!" : "DEFEAT!";
         this.hudElements['result'].color = isVictory ? "gold" : "red";
+
+        if (this.hudElements['finalScore']) {
+            this.hudElements['finalScore'].text = `Final Score: ${score}`;
+        }
+
         this.showScreen('gameOver');
     }
 }

@@ -47,15 +47,22 @@ export class RollingBallSystem {
         // Ensure the ball's name is set for collision detection
         ball.name = 'ball';
 
+        // Generate ID
+        const entityId = parseInt(Math.random().toString(36).substr(2, 9), 36);
+
+        // Assign ID to mesh for easier lookup if needed, though TrackedEntity holds it
+        (ball as any).id = entityId;
+
         // Apply visuals using the visual system
-        const visuals = this.visualSystem.applyVisuals(ball);
+        // Cast ball to any to satisfy the method signature which expects { id: number }
+        const visuals = this.visualSystem.applyVisuals(ball as any);
 
         // Assign random behavior if none specified
         const ballBehavior = behavior || this.behaviorSystem.getRandomBehavior();
 
         // Create entity with components and AI behavior
         const entity: TrackedEntity = {
-            id: parseInt(Math.random().toString(36).substr(2, 9), 36), // Generate a number ID
+            id: entityId,
             createdAt: Date.now(),
             mesh: ball,
             behavior: ballBehavior,

@@ -1,79 +1,97 @@
-// Higher-order function for handling method errors
+import { TrackedEntity } from '../systems/EntityTrackerSystem';
+
 export function withErrorHandling(fn: Function, name: string) {
     return function (this: any, ...args: any[]) {
         try {
             return fn.apply(this, args);
         } catch (error) {
-            console.warn(`Error in ${name}:`, error);
+            console.error(`Error in ${name}:`, error);
+            // Return null or undefined on error to prevent cascading failures
             return null;
         }
     };
 }
 
-// Higher-order function for checking if entity is valid
-export function withEntityValidation(fn: Function, name: string) {
-    return function (this: any, entity: any, ...args: any[]) {
-        if (!entity || !entity.mesh || entity.mesh.isDisposed() || !entity.id) {
-            console.warn(`Invalid entity in ${name}`);
+export function withEntityValidation(fn: Function, _name: string) {
+    return function (this: any, entity: TrackedEntity | any, ...args: any[]) {
+        if (!entity) {
+            // console.warn(`Invalid entity passed to ${_name}`);
             return null;
         }
+
+        // Check if entity is disposed if it has a mesh
+        if (entity.mesh && entity.mesh.isDisposed()) {
+            // console.warn(`Disposed entity passed to ${_name}`);
+            return null;
+        }
+
         return fn.apply(this, [entity, ...args]);
     };
 }
 
-// Higher-order function for checking if scene is valid
-export function withSceneValidation(fn: Function, name: string) {
+export function withSceneValidation(fn: Function, _name: string) {
     return function (this: any, ...args: any[]) {
         if (!this.scene || this.scene.isDisposed) {
-            console.warn(`Invalid scene in ${name}`);
+            // console.warn(`Scene is not ready or disposed in ${_name}`);
             return null;
         }
         return fn.apply(this, args);
     };
 }
 
-// Higher-order function for cleaning up resources
-export function withSafeDisposal(fn: Function, name: string) {
+export function withSafeDisposal(fn: Function, _name: string) {
     return function (this: any, ...args: any[]) {
+        if (this.isDisposed) {
+            return;
+        }
+
         try {
-            return fn.apply(this, args);
-        } finally {
-            if (this.disposables) {
-                this.disposables.forEach((disposable: any) => {
-                    try {
-                        if (disposable && !disposable.isDisposed()) {
-                            if (disposable.physicsImpostor) {
-                                const impostor = disposable.physicsImpostor;
-                                disposable.physicsImpostor = null;
-                                impostor.dispose();
-                            }
-                            disposable.dispose();
-                        }
-                    } catch (error) {
-                        console.warn('Error disposing resource:', error);
-                    }
-                });
-                this.disposables.clear();
-            }
+            const result = fn.apply(this, args);
+            this.isDisposed = true;
+            return result;
+        } catch (error) {
+            console.error(`Error disposing object:`, error);
         }
     };
 }
 
-// Higher-order function for tracking disposable resources
-export function withResourceTracking(fn: Function, name: string) {
+export function withResourceTracking(fn: Function, _name: string) {
     return function (this: any, ...args: any[]) {
         const result = fn.apply(this, args);
-        if (result && typeof result === 'object') {
+
+        if (result && this.disposables) {
             if (Array.isArray(result)) {
-                result.forEach(item => {
-                    if (item && typeof item.dispose === 'function') {
-                        this.disposables.add(item);
-                    }
-                });
-            } else if (typeof result.dispose === 'function') {
+                result.forEach(r => this.disposables.add(r));
+            } else {
                 this.disposables.add(result);
             }
         }
+
         return result;
     };
-} 
+}
+
+// Decorator for class methods
+export function LogMethod(_target: any, propertyKey: string, descriptor: PropertyDescriptor) {
+    const originalMethod = descriptor.value;
+    descriptor.value = function (...args: any[]) {
+        console.log(`Calling ${propertyKey} with args:`, args);
+        return originalMethod.apply(this, args);
+    };
+    return descriptor;
+}
+
+// Decorator for performance monitoring
+export function MeasurePerformance(_target: any, propertyKey: string, descriptor: PropertyDescriptor) {
+    const originalMethod = descriptor.value;
+    descriptor.value = function (...args: any[]) {
+        const start = performance.now();
+        const result = originalMethod.apply(this, args);
+        const end = performance.now();
+        if (end - start > 16) { // Log if takes more than 1 frame (approx)
+            console.warn(`${propertyKey} took ${end - start}ms`);
+        }
+        return result;
+    };
+    return descriptor;
+}

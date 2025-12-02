@@ -124,7 +124,7 @@ export class EffectsSystem {
         return corpse;
     }
 
-    createCollisionEffect(position: BABYLON.Vector3, normal: BABYLON.Vector3, intensity: number) {
+    createCollisionEffect(position: BABYLON.Vector3, normal: BABYLON.Vector3, _intensity: number) {
         // Create both a blood decal and particle effect
         this.createBloodDecal(position, normal);
 

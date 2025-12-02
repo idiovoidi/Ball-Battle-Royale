@@ -192,7 +192,7 @@ export class BallBehavior {
                 1,
                 { canAttack: true },
                 { hasAttacked: true },
-                (entity, target, entityTracker) => {
+                (entity, target, _entityTracker) => {
                     if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     const direction = target.mesh.position.subtract(entity.mesh.position).normalize();
                     return direction.scale(this.config.movement.impulseStrength * 0.7);
@@ -203,7 +203,7 @@ export class BallBehavior {
                 1.5,
                 { canAttack: true, hasChargeMomentum: true },
                 { hasAttacked: true },
-                (entity, target, entityTracker) => {
+                (entity, target, _entityTracker) => {
                     if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     const direction = target.mesh.position.subtract(entity.mesh.position).normalize();
                     return direction.scale(this.config.movement.impulseStrength * 1.2);
@@ -214,7 +214,7 @@ export class BallBehavior {
                 0.8, // Lower base cost to make retreat more appealing
                 { canMove: true }, // Remove isThreatenedByStronger requirement to allow retreat at low health
                 { isSafe: true },
-                (entity, target, entityTracker) => {
+                (entity, target, _entityTracker) => {
                     if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     // Get direction away from target
                     const direction = entity.mesh.position.subtract(target.mesh.position).normalize();
@@ -241,7 +241,7 @@ export class BallBehavior {
                 1.5,
                 { canMove: true },
                 { hasPositionalAdvantage: true },
-                (entity, target, entityTracker) => {
+                (entity, target, _entityTracker) => {
                     if (!target.mesh || !entity.mesh) return new BABYLON.Vector3(0, 0, 0);
                     const toTarget = target.mesh.position.subtract(entity.mesh.position);
                     // Calculate perpendicular direction for flanking
@@ -296,7 +296,7 @@ export class BallBehavior {
         return { state, nearestTarget };
     }
 
-    findNearestTarget(entity: TrackedEntity, entityTracker: EntityTrackerSystem) {
+    findNearestTarget(entity: TrackedEntity, entityTracker: EntityTrackerSystem): TrackedEntity | null {
         const others = entityTracker.getEntitiesByGroup('balls')
             .filter(other => other.id !== entity.id);
 
@@ -353,6 +353,7 @@ export class BallBehavior {
         const actions = this.planActions(state, entity);
         let impulse = new BABYLON.Vector3(0, 0, 0);
 
+        // Ensure nearestTarget is valid before using it
         if (actions.length > 0 && nearestTarget && nearestTarget.mesh && !nearestTarget.mesh.isDisposed()) {
             const action = actions[0];
             impulse = action.execute(entity, nearestTarget, entityTracker);
