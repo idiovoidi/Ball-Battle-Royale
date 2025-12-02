@@ -1,0 +1,141 @@
+
+> babylontut@0.0.0 lint
+> eslint .
+
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\components\3D_Model\BallModel.ts
+  247:20  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  248:18  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  265:42  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  275:43  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  278:30  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  279:45  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  280:28  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  320:7   error  Include a description after the "@ts-expect-error" directive to explain why the @ts-expect-error is necessary. The description must be 3 characters or longer  @typescript-eslint/ban-ts-comment
+  322:7   error  Include a description after the "@ts-expect-error" directive to explain why the @ts-expect-error is necessary. The description must be 3 characters or longer  @typescript-eslint/ban-ts-comment
+  324:7   error  Include a description after the "@ts-expect-error" directive to explain why the @ts-expect-error is necessary. The description must be 3 characters or longer  @typescript-eslint/ban-ts-comment
+  326:7   error  Include a description after the "@ts-expect-error" directive to explain why the @ts-expect-error is necessary. The description must be 3 characters or longer  @typescript-eslint/ban-ts-comment
+  338:37  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  340:40  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\components\3D_Model\DeathEffects.ts
+   14:45  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   30:32  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   32:26  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  143:24  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  143:38  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\components\BallBehavior.ts
+   48:35  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+   49:29  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+   59:37  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+   60:31  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+   74:35  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+   80:31  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+  147:11  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+  150:43  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+  153:23  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+  221:26  error  '_entityTracker' is defined but never used  @typescript-eslint/no-unused-vars
+  234:26  error  '_entityTracker' is defined but never used  @typescript-eslint/no-unused-vars
+  247:26  error  '_entityTracker' is defined but never used  @typescript-eslint/no-unused-vars
+  281:26  error  '_entityTracker' is defined but never used  @typescript-eslint/no-unused-vars
+  306:18  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+  371:22  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+  490:42  error  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\components\rollingBall.ts
+   13:11  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   64:14  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   68:60  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  101:45  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  149:19  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  159:54  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\main.ts
+   3:13  error  'GUI' is defined but never used         @typescript-eslint/no-unused-vars
+   4:10  error  'Inspector' is defined but never used   @typescript-eslint/no-unused-vars
+   5:13  error  'CANNON' is defined but never used      @typescript-eslint/no-unused-vars
+  15:10  error  'GameConfig' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\materials\ProceduralTextures.ts
+  26:44  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  41:42  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\systems\CollisionSystem.ts
+   72:46  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  117:14  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  118:14  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\systems\EffectsSystem.ts
+  149:5  error  '_intensity' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\systems\EntityTrackerSystem.ts
+    9:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   27:26  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   65:54  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  101:15  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  102:18  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\systems\HealthSystem.ts
+   27:21  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   60:23  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   71:16  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   90:37  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  109:28  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  122:30  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\systems\MatchSystem.ts
+   73:39  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  171:38  error  Replace `┬╖error:┬╖error┬╖instanceof┬╖Error┬╖?┬╖error.message┬╖:┬╖String(error)` with `ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖error:┬╖error┬╖instanceof┬╖Error┬╖?┬╖error.message┬╖:┬╖String(error),ΓÅÄ┬╖┬╖┬╖┬╖┬╖`  prettier/prettier
+  204:38  error  Replace `┬╖error:┬╖error┬╖instanceof┬╖Error┬╖?┬╖error.message┬╖:┬╖String(error)` with `ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖error:┬╖error┬╖instanceof┬╖Error┬╖?┬╖error.message┬╖:┬╖String(error),ΓÅÄ┬╖┬╖┬╖┬╖┬╖`  prettier/prettier
+  474:52  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  486:55  error  Unexpected any. Specify a different type                                                                                                                       @typescript-eslint/no-explicit-any
+  529:59  error  Replace `┬╖isValid:┬╖boolean;┬╖errors:┬╖string[]` with `ΓÅÄ┬╖┬╖┬╖┬╖isValid:┬╖boolean;ΓÅÄ┬╖┬╖┬╖┬╖errors:┬╖string[];ΓÅÄ┬╖`                                                            prettier/prettier
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\systems\MatchSystemIntegration.ts
+  68:42  error  Replace `"entityDeath",` with `ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖"entityDeath",ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖┬╖`  prettier/prettier
+  69:9   error  Insert `┬╖┬╖`                                                      prettier/prettier
+  70:1   error  Insert `┬╖┬╖`                                                      prettier/prettier
+  71:9   error  Insert `┬╖┬╖`                                                      prettier/prettier
+  72:7   error  Replace `}` with `┬╖┬╖},ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖`                                   prettier/prettier
+  77:45  error  Replace `"collision",` with `ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖"collision",ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖┬╖`      prettier/prettier
+  78:1   error  Replace `┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖` with `┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖`                             prettier/prettier
+  79:1   error  Insert `┬╖┬╖`                                                      prettier/prettier
+  80:1   error  Insert `┬╖┬╖`                                                      prettier/prettier
+  81:9   error  Insert `┬╖┬╖`                                                      prettier/prettier
+  82:1   error  Replace `┬╖┬╖┬╖┬╖┬╖┬╖}` with `┬╖┬╖┬╖┬╖┬╖┬╖┬╖┬╖},ΓÅÄ┬╖┬╖┬╖┬╖┬╖┬╖`                       prettier/prettier
+
+C:\Users\Mitchell\Documents\My_Code\Fun\Ball_Battle_Royale\src\utils\Decorators.ts
+   3:39  error  The `Function` type accepts any function-like value.
+Prefer explicitly defining any function parameters and return type  @typescript-eslint/no-unsafe-function-type
+   4:26  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+   4:40  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  15:42  error  The `Function` type accepts any function-like value.
+Prefer explicitly defining any function parameters and return type  @typescript-eslint/no-unsafe-function-type
+  15:52  error  '_name' is defined but never used                                                                                        @typescript-eslint/no-unused-vars
+  16:26  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  16:55  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  16:69  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  32:41  error  The `Function` type accepts any function-like value.
+Prefer explicitly defining any function parameters and return type  @typescript-eslint/no-unsafe-function-type
+  32:51  error  '_name' is defined but never used                                                                                        @typescript-eslint/no-unused-vars
+  33:26  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  33:40  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  42:38  error  The `Function` type accepts any function-like value.
+Prefer explicitly defining any function parameters and return type  @typescript-eslint/no-unsafe-function-type
+  42:48  error  '_name' is defined but never used                                                                                        @typescript-eslint/no-unused-vars
+  43:26  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  43:40  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  58:42  error  The `Function` type accepts any function-like value.
+Prefer explicitly defining any function parameters and return type  @typescript-eslint/no-unsafe-function-type
+  58:52  error  '_name' is defined but never used                                                                                        @typescript-eslint/no-unused-vars
+  59:26  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  59:40  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  76:12  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  81:41  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  90:12  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  95:41  error  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+
+Γ£û 102 problems (102 errors, 0 warnings)
+  14 errors and 0 warnings potentially fixable with the `--fix` option.
+

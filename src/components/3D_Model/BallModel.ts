@@ -317,13 +317,13 @@ export class BallModel {
       console.warn("Error during disposal:", error);
     } finally {
       // Ensure these are always nullified
-      // @ts-ignore
+      // @ts-expect-error
       this.scene = null;
-      // @ts-ignore
+      // @ts-expect-error
       this.deathEffects = null;
-      // @ts-ignore
+      // @ts-expect-error
       this.activeEntities = null;
-      // @ts-ignore
+      // @ts-expect-error
       this.disposables = null;
     }
   }

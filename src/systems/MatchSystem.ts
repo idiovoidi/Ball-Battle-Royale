@@ -16,15 +16,28 @@ export interface MatchStatistics {
   matchDuration: number;
 }
 
+export interface MatchParticipant {
+  id: number;
+  spawnedAt: number;
+  initialHealth: number;
+}
+
+export interface EliminationData {
+  id: number;
+  eliminatedAt: number;
+  survivalTime: number;
+  finalHealth: number;
+}
+
 export interface MatchState {
   phase: "waiting" | "spawning" | "combat" | "endgame" | "finished";
   startTime: number | null;
   endTime: number | null;
   pausedTime: number | null;
   totalPausedDuration: number;
-  participants: any[];
-  eliminated: any[];
-  winner: any | null;
+  participants: MatchParticipant[];
+  eliminated: EliminationData[];
+  winner: TrackedEntity | null;
   isPaused: boolean;
   statistics: MatchStatistics;
 }
@@ -38,7 +51,7 @@ export interface MatchConfig {
   arena: {
     type: string;
     size: number;
-    obstacles: any[];
+    obstacles: unknown[];
   };
   rules: {
     timeLimit: number;
@@ -57,7 +70,7 @@ export class MatchSystem {
   healthSystem: HealthSystem;
   state: MatchState;
   config: MatchConfig;
-  eventListeners: Map<string, Function[]>;
+  eventListeners: Map<string, ((data: any) => void)[]>;
   phaseHandlers: { [key: string]: () => void };
 
   constructor(entityTracker: EntityTrackerSystem, healthSystem: HealthSystem) {
@@ -153,9 +166,9 @@ export class MatchSystem {
       this._emitEvent("matchStarted", { config: this.config });
 
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to start match:", error);
-      this._emitEvent("matchError", { error: error.message });
+      this._emitEvent("matchError", { error: error instanceof Error ? error.message : String(error) });
       return false;
     }
   }
@@ -165,7 +178,7 @@ export class MatchSystem {
    * @param {Object} winner - The winning entity (optional)
    * @returns {boolean} - Success status
    */
-  endMatch(winner: any = null): boolean {
+  endMatch(winner: TrackedEntity | null = null): boolean {
     try {
       if (this.state.phase === "finished") {
         return false; // Match already ended
@@ -186,9 +199,9 @@ export class MatchSystem {
       });
 
       return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to end match:", error);
-      this._emitEvent("matchError", { error: error.message });
+      this._emitEvent("matchError", { error: error instanceof Error ? error.message : String(error) });
       return false;
     }
   }
@@ -290,13 +303,13 @@ export class MatchSystem {
    */
   checkWinConditions(): {
     shouldEnd: boolean;
-    winner: any;
+    winner: TrackedEntity | null;
     reason: string | null;
   } {
     const activeEntities = this._getActiveEntities();
     const result = {
       shouldEnd: false,
-      winner: null as any,
+      winner: null as TrackedEntity | null,
       reason: null as string | null,
     };
 
@@ -458,7 +471,7 @@ export class MatchSystem {
    * @param {string} event - Event name
    * @param {Function} callback - Callback function
    */
-  addEventListener(event: string, callback: Function): void {
+  addEventListener(event: string, callback: (data: any) => void): void {
     if (!this.eventListeners.has(event)) {
       this.eventListeners.set(event, []);
     }
@@ -470,7 +483,7 @@ export class MatchSystem {
    * @param {string} event - Event name
    * @param {Function} callback - Callback function
    */
-  removeEventListener(event: string, callback: Function): void {
+  removeEventListener(event: string, callback: (data: any) => void): void {
     const listeners = this.eventListeners.get(event);
     if (listeners) {
       const index = listeners.indexOf(callback);
@@ -513,7 +526,7 @@ export class MatchSystem {
    * @param {Object} config - Configuration to validate
    * @returns {Object} - Validation result
    */
-  _validateAndMergeConfig(config: any): { isValid: boolean; errors: string[] } {
+  _validateAndMergeConfig(config: Partial<MatchConfig>): { isValid: boolean; errors: string[] } {
     const errors: string[] = [];
 
     // Validate entity configuration
@@ -625,7 +638,7 @@ export class MatchSystem {
    * @param {string} event - Event name
    * @param {Object} data - Event data
    */
-  _emitEvent(event: string, data: any = {}): void {
+  _emitEvent(event: string, data: unknown = {}): void {
     const listeners = this.eventListeners.get(event);
     if (listeners) {
       listeners.forEach((callback) => {
