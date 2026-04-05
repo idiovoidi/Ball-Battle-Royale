@@ -54,6 +54,12 @@ export class RollingBallSystem {
       },
     );
 
+    // Set damping for creature-like bouncy movement
+    if (ball.physicsImpostor.physicsBody) {
+      ball.physicsImpostor.physicsBody.angularDamping = 0.5;
+      ball.physicsImpostor.physicsBody.linearDamping = 0.1;
+    }
+
     // Ensure the ball's name is set for collision detection
     ball.name = "ball";
 

@@ -7,9 +7,9 @@ export const GameConfig = {
       spawnAreaSize: 15, // Size of the square area where balls can spawn
     },
     physics: {
-      mass: 2,
-      restitution: 0.9,
-      friction: 0.5,
+      mass: 1, // Lighter for bouncy creature feel
+      restitution: 0.98, // High bounciness like a rubber ball
+      friction: 0.1, // Low friction so they hop instead of roll
       diameter: 1,
     },
     health: {
@@ -20,7 +20,7 @@ export const GameConfig = {
     },
     movement: {
       impulseInterval: 3000, // ms between random impulses
-      impulseStrength: 20, // Maximum force of random impulses
+      impulseStrength: 6, // Reduced from 20 for slower, organic movement
     },
   },
 
