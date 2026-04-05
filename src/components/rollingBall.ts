@@ -2,6 +2,7 @@ import * as BABYLON from "babylonjs";
 import { GameConfig } from "../config/GameConfig";
 import { BallModel } from "./3D_Model/BallModel";
 import { BallBehavior } from "./BallBehavior";
+import { CreaturePhysics, CreatureState } from "./CreaturePhysics";
 import {
   EntityTrackerSystem,
   TrackedEntity,
@@ -56,7 +57,7 @@ export class RollingBallSystem {
 
     // Set damping for creature-like bouncy movement
     if (ball.physicsImpostor.physicsBody) {
-      ball.physicsImpostor.physicsBody.angularDamping = 0.5;
+      ball.physicsImpostor.physicsBody.angularDamping = 0.9;
       ball.physicsImpostor.physicsBody.linearDamping = 0.1;
     }
 
@@ -91,6 +92,7 @@ export class RollingBallSystem {
         wanderAngle: Math.random() * Math.PI * 2,
         isAvoiding: false,
         followTarget: null,
+        creature: CreaturePhysics.createState(), // Creature-like hopping state
       },
       addImpulse: (impulse: BABYLON.Vector3) => {
         if (ball.physicsImpostor) {
@@ -132,13 +134,24 @@ export class RollingBallSystem {
       clearInterval(this.updateInterval);
     }
 
-    // Start the behavior update loop
+    // Start the creature update loop - slower for organic movement
     this.updateInterval = setInterval(() => {
       const balls = this.entityTracker.getEntitiesByGroup("balls");
-      balls.forEach((ball) =>
-        this.behaviorSystem.updateBallBehavior(ball, this.entityTracker),
-      );
-    }, 100); // Update every 100ms
+      balls.forEach((ball) => {
+        if (ball.mesh?.physicsImpostor && ball.state?.creature) {
+          // Update creature physics (hopping behavior)
+          const target = this.behaviorSystem.findNearestTarget(ball, this.entityTracker);
+          CreaturePhysics.update(
+            ball.mesh.physicsImpostor,
+            ball.state.creature as CreatureState,
+            target?.mesh?.position,
+            ball.mesh.position,
+          );
+          // Calm any excessive spinning
+          CreaturePhysics.calmSpin(ball.mesh.physicsImpostor);
+        }
+      });
+    }, 100); // Check every 100ms but hops are throttled internally
   }
 
   stopBehaviorSystem() {

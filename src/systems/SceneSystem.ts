@@ -72,11 +72,11 @@ export class SceneSystem {
     groundMaterial.emissiveColor = new BABYLON.Color3(0.02, 0.01, 0); // Subtle warm glow
     ground.material = groundMaterial;
 
-    // Add physics
+    // Add physics - low restitution and friction for creature-like bouncing
     ground.physicsImpostor = new BABYLON.PhysicsImpostor(
       ground,
       BABYLON.PhysicsImpostor.BoxImpostor,
-      { mass: 0, restitution: 0.9, friction: 0.5 },
+      { mass: 0, restitution: 0.5, friction: 0.1 },
     );
 
     return ground;

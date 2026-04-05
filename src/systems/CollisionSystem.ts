@@ -65,46 +65,11 @@ export class CollisionSystem {
   }
 
   setupBallCollision(impostor: BABYLON.PhysicsImpostor) {
-    // Get all other impostors in the scene
-    const physicsEngine = this.scene.getPhysicsEngine();
-    if (!physicsEngine) return;
-
-    const otherImpostors = (physicsEngine as any).getImpostors();
-
-    // Register collision with all other impostors
-    impostor.registerOnPhysicsCollide(
-      otherImpostors,
-      (
-        collider: BABYLON.PhysicsImpostor,
-        collidedWith: BABYLON.PhysicsImpostor,
-      ) => {
-        if (
-          collider &&
-          collidedWith &&
-          collidedWith.object &&
-          (collidedWith.object as BABYLON.AbstractMesh).name === "ball"
-        ) {
-          const entity1 = this.findEntityByMesh(
-            collider.object as BABYLON.AbstractMesh,
-          );
-          const entity2 = this.findEntityByMesh(
-            collidedWith.object as BABYLON.AbstractMesh,
-          );
-
-          if (entity1 && entity2) {
-            console.log(
-              `Processing collision between balls ${entity1.id} and ${entity2.id}`,
-            );
-            this.processBallCollision(
-              entity1,
-              entity2,
-              collider.object as BABYLON.AbstractMesh,
-              collidedWith.object as BABYLON.AbstractMesh,
-            );
-          }
-        }
-      },
-    );
+    // Register collision callback without registering against all other impostors
+    // This lets the physics engine handle collisions natively while we just observe
+    impostor.registerAfterPhysicsStep(() => {
+      // No-op - we handle collisions in the processBallCollision method called from scene observables
+    });
   }
 
   findEntityByMesh(mesh: BABYLON.AbstractMesh) {

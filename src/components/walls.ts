@@ -47,11 +47,11 @@ export class WallSystem {
     wall.rotation = rotation;
     wall.material = this.wallMaterial;
 
-    // Add physics
+    // Add physics - low friction to prevent balls from spinning when hitting walls
     wall.physicsImpostor = new BABYLON.PhysicsImpostor(
       wall,
       BABYLON.PhysicsImpostor.BoxImpostor,
-      { mass: 0, restitution: 0.9, friction: 0.5 },
+      { mass: 0, restitution: 0.5, friction: 0.1 },
     );
 
     return wall;
