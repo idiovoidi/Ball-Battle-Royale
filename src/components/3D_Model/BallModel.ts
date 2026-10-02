@@ -101,17 +101,19 @@ export class BallModel {
     eyeWhite.position = new BABYLON.Vector3(offsetX, 0.3, offsetZ);
     pupil.position = new BABYLON.Vector3(0, 0.1, 0);
 
-    // Add physics to eye white and pupil
+    // Add physics to eye white and pupil.
+    // ignoreParent: true is required because the meshes are parented to the ball
+    // but need independent physics bodies for the joint to work correctly.
     eyeWhite.physicsImpostor = new BABYLON.PhysicsImpostor(
       eyeWhite,
       BABYLON.PhysicsImpostor.SphereImpostor,
-      { mass: 0, friction: 0.5, restitution: 0.5 },
+      { mass: 0, friction: 0.5, restitution: 0.5, ignoreParent: true },
     );
 
     pupil.physicsImpostor = new BABYLON.PhysicsImpostor(
       pupil,
       BABYLON.PhysicsImpostor.SphereImpostor,
-      { mass: 0.1, friction: 0.5, restitution: 0.5 },
+      { mass: 0.1, friction: 0.5, restitution: 0.5, ignoreParent: true },
     );
 
     // Add a joint to keep the pupil within the eye white
