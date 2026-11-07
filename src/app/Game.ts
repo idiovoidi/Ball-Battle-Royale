@@ -1,0 +1,205 @@
+import * as BABYLON from "babylonjs";
+import { AudioSystem } from "../audio/AudioSystem";
+import { GameConfig } from "../config/GameConfig";
+import { Random } from "../core/Random";
+import type { Entity } from "../core/World";
+import { CameraDirector } from "../render/CameraDirector";
+import { Environment } from "../render/Environment";
+import { Projector } from "../render/Projector";
+import type { GameActions } from "../ui/dom";
+import { UiLayer } from "../ui/UiLayer";
+import { attempt, bound, guarded } from "../utils/Decorators";
+import { MatchSession } from "./MatchSession";
+import { MatchViews } from "./MatchViews";
+
+const BALL_COUNT_KEY = "bbr.ballCount";
+const MAX_FRAME = 0.1;
+
+/**
+ * Top-level orchestrator: owns the engine, persistent presentation, and the
+ * current match. Implements the UI's action interface.
+ */
+export class Game implements GameActions {
+  private readonly engine: BABYLON.Engine;
+  private readonly env: Environment;
+  private readonly camera: CameraDirector;
+  private readonly audio = new AudioSystem();
+  private readonly ui: UiLayer;
+  private session!: MatchSession;
+  private views!: MatchViews;
+  private speed = 1;
+  private paused = false;
+  private slowMo = 0;
+  private autoRestartIn = -1;
+  private ballCount: number;
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.engine = new BABYLON.Engine(
+      canvas,
+      true,
+      { stencil: true, preserveDrawingBuffer: false },
+      true,
+    );
+    this.env = new Environment(this.engine, canvas);
+    this.camera = new CameraDirector(this.env);
+    this.ballCount = attempt(
+      "Game.loadBallCount",
+      () =>
+        Number(localStorage.getItem(BALL_COUNT_KEY)) ||
+        GameConfig.match.defaultBallCount,
+      GameConfig.match.defaultBallCount,
+    );
+
+    const projector = new Projector(this.env.scene, this.env.camera, canvas);
+    this.ui = new UiLayer(document.body, projector, this, {
+      ballCount: this.ballCount,
+      muted: this.audio.muted,
+    });
+    this.camera.onFollowChanged = (entity) => {
+      this.ui.setFollowed(entity);
+      this.ui.controls.setCamera(this.camera.mode);
+    };
+
+    this.installInput();
+    this.startMatch(Random.randomSeed());
+
+    window.addEventListener("resize", () => this.engine.resize());
+    this.engine.runRenderLoop(this.frame);
+  }
+
+  private startMatch(seed: number): void {
+    this.views?.dispose();
+    this.session?.dispose();
+    this.camera.detach();
+    this.audio.detach();
+
+    this.session = new MatchSession({ ballCount: this.ballCount, seed });
+    this.views = new MatchViews(this.env, this.session);
+    this.camera.attach(this.session);
+    this.audio.attach(this.session);
+    this.ui.bind(this.session);
+    this.slowMo = 0;
+    this.autoRestartIn = -1;
+
+    this.session.bus.on("eliminated", () => {
+      if (this.session.match.aliveCount <= 1) this.slowMo = 1.6;
+    });
+    this.session.bus.on(
+      "matchEnded",
+      () => (this.autoRestartIn = this.session.config.match.autoRestartDelay),
+    );
+  }
+
+  @bound
+  @guarded()
+  private frame(): void {
+    const realDt = Math.min(MAX_FRAME, this.engine.getDeltaTime() / 1000);
+    let simDt = this.paused ? 0 : realDt * this.speed;
+    if (this.slowMo > 0) {
+      this.slowMo -= realDt;
+      simDt *= 0.3;
+    }
+
+    this.session.advance(simDt);
+    this.views.update(simDt);
+    this.env.update(realDt);
+    this.camera.update(realDt);
+    this.ui.update(realDt);
+
+    if (this.autoRestartIn > 0 && !this.paused) {
+      this.autoRestartIn -= realDt;
+      this.ui.results.setAutoNext(this.autoRestartIn);
+      if (this.autoRestartIn <= 0) this.newMatch();
+    }
+
+    this.env.scene.render();
+  }
+
+  private installInput(): void {
+    let downX = 0;
+    let downY = 0;
+    this.canvas.addEventListener("pointerdown", (e) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    });
+    this.canvas.addEventListener("pointerup", (e) => {
+      if (
+        e.button !== 0 ||
+        Math.hypot(e.clientX - downX, e.clientY - downY) > 6
+      )
+        return;
+      const pick = this.env.scene.pick(
+        e.offsetX,
+        e.offsetY,
+        (m) => m.isPickable,
+      );
+      const entity = this.views.entityFromMesh(pick?.pickedMesh);
+      if (entity !== null) this.follow(entity);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target instanceof HTMLInputElement) return;
+      const handlers: Record<string, () => void> = {
+        " ": () => this.ui.controls.setPaused(this.togglePause()),
+        "1": () => this.setSpeedFromKey(1),
+        "2": () => this.setSpeedFromKey(2),
+        "3": () => this.setSpeedFromKey(4),
+        c: () => this.ui.controls.setCamera(this.cycleCamera()),
+        n: () => this.newMatch(),
+        r: () => this.replay(),
+        m: () => this.ui.controls.setMuted(this.toggleMute()),
+        h: () => this.ui.toggleHidden(),
+        Escape: () => this.follow(null),
+      };
+      const handler =
+        handlers[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (handler) {
+        e.preventDefault();
+        handler();
+      }
+    });
+  }
+
+  private setSpeedFromKey(speed: number): void {
+    this.setSpeed(speed);
+    this.ui.controls.setSpeed(speed);
+  }
+
+  togglePause(): boolean {
+    this.paused = !this.paused;
+    return this.paused;
+  }
+
+  setSpeed(speed: number): void {
+    this.speed = speed;
+  }
+
+  cycleCamera(): string {
+    return this.camera.cycleMode();
+  }
+
+  newMatch(): void {
+    this.startMatch(Random.randomSeed());
+  }
+
+  replay(): void {
+    this.startMatch(this.session.match.seed);
+  }
+
+  setBallCount(count: number): void {
+    this.ballCount = count;
+    attempt(
+      "Game.saveBallCount",
+      () => localStorage.setItem(BALL_COUNT_KEY, String(count)),
+      undefined,
+    );
+  }
+
+  toggleMute(): boolean {
+    return this.audio.toggleMute();
+  }
+
+  follow(entity: Entity | null): void {
+    this.camera.setFollow(entity);
+  }
+}

@@ -1,9 +1,10 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  esbuild: { target: "es2022" },
   test: {
-    environment: 'jsdom',
+    environment: "node",
     globals: true,
-    setupFiles: [],
+    include: ["src/**/*.test.ts"],
   },
 });
