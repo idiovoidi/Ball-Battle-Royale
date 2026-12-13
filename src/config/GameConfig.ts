@@ -24,6 +24,9 @@ export const GameConfig = {
     maxBalls: 24,
     introDuration: 3.6,
     suddenDeathAt: 108,
+    /** Once this many balls or fewer are left, sudden death starts within `endgameSuddenDeathDelay`. */
+    endgameBalls: 4,
+    endgameSuddenDeathDelay: 25,
     timeLimit: 170,
     autoRestartDelay: 10,
     killCreditWindow: 5,
@@ -52,6 +55,10 @@ export const GameConfig = {
   zone: {
     warnDuration: 5,
     collapseSpread: 1.6,
+    /** With this many balls or fewer left, the next ring collapse is pulled forward. */
+    fewLeft: 4,
+    /** Seconds (after the warning) before a pulled-forward collapse begins. */
+    fewLeftCollapseDelay: 6,
     schedule: [
       { ring: 3, at: 32 },
       { ring: 2, at: 62 },
@@ -74,13 +81,16 @@ export const GameConfig = {
     minStrikeSpeed: 3,
     /** Subtracted from approach speed before damage, so light bumps barely hurt. */
     strikeSpeedOffset: 1.5,
-    damagePerSpeed: 0.7,
+    damagePerSpeed: 0.58,
     speedExponent: 1.18,
     referenceMass: 1,
     massDamageExponent: 0.3,
     dashDamageMult: 1.55,
     dashKnockMult: 1.3,
     knockbackPerSpeed: 0.18,
+    /** Knockback multiplier at FIGHT; ramps to 1 over `openingKnockbackRamp` seconds. */
+    openingKnockbackMult: 0.5,
+    openingKnockbackRamp: 25,
     spikesMult: 1.6,
     rageMult: 1.25,
     backstabMult: 1.35,
@@ -133,8 +143,8 @@ export const GameConfig = {
     haste: { duration: 7, speedMult: 1.35, cooldownMult: 0.5 },
   },
   suddenDeath: {
-    decayPerSecond: 2,
-    decayRampPer10s: 0.75,
+    decayPerSecond: 3,
+    decayRampPer10s: 1.5,
     rageCooldownMult: 0.6,
   },
   ai: {
@@ -148,8 +158,8 @@ export const GameConfig = {
     leadTime: [0.18, 0.5] as [number, number],
     stalkDistance: 5.5,
     /** Seconds after FIGHT over which aggression ramps from `warmupFloor` to full. */
-    warmupDuration: 12,
-    warmupFloor: 0.5,
+    warmupDuration: 18,
+    warmupFloor: 0.35,
   },
 };
 

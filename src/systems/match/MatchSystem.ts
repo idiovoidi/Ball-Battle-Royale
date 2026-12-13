@@ -12,6 +12,7 @@ export class MatchSystem implements SimSystem {
   readonly name = "match";
   private lastCountdown = Infinity;
   private decayTimer = 0;
+  private endgameStartedAt: number | null = null;
 
   constructor(
     private readonly ctx: SimContext,
@@ -30,7 +31,17 @@ export class MatchSystem implements SimSystem {
         break;
       case "battle":
         match.battleTime += dt;
-        if (match.battleTime >= config.match.suddenDeathAt)
+        if (
+          match.aliveCount <= config.match.endgameBalls &&
+          this.endgameStartedAt === null
+        )
+          this.endgameStartedAt = match.battleTime;
+        if (
+          match.battleTime >= config.match.suddenDeathAt ||
+          (this.endgameStartedAt !== null &&
+            match.battleTime - this.endgameStartedAt >=
+              config.match.endgameSuddenDeathDelay)
+        )
           this.enterSuddenDeath();
         this.checkWin();
         break;
@@ -71,7 +82,7 @@ export class MatchSystem implements SimSystem {
     this.decayTimer += dt;
     if (this.decayTimer < DECAY_TICK) return;
     this.decayTimer -= DECAY_TICK;
-    const elapsed = match.battleTime - config.match.suddenDeathAt;
+    const elapsed = match.phaseTime;
     const rate =
       config.suddenDeath.decayPerSecond +
       Math.floor(elapsed / 10) * config.suddenDeath.decayRampPer10s;
