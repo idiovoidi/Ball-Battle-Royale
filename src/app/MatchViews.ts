@@ -1,4 +1,4 @@
-import type * as BABYLON from "babylonjs";
+import type * as BABYLON from "../render/babylon";
 import type { FrameSystem } from "../core/System";
 import type { Entity } from "../core/World";
 import { ArenaView } from "../render/arena/ArenaView";

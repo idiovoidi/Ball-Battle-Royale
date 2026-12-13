@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "./babylon";
 import type { MatchSession } from "../app/MatchSession";
 import { clamp, lerpNum } from "../core/Vec2";
 import type { Entity } from "../core/World";

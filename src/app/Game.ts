@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "../render/babylon";
 import { AudioSystem } from "../audio/AudioSystem";
 import { GameConfig } from "../config/GameConfig";
 import { Random } from "../core/Random";

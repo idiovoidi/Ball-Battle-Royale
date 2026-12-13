@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "./babylon";
 import { MaterialLibrary } from "./Materials";
 import { gradientSkyTexture, TextureLibrary } from "./Textures";
 

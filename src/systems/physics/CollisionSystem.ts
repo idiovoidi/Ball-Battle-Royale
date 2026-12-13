@@ -127,9 +127,15 @@ export class CollisionSystem implements SimSystem {
     if (strikeAB.damage <= 0 && strikeBA.damage <= 0) return;
     this.pairCooldowns.set(key, config.combat.pairCooldown);
 
-    // Extra knockback/recoil on top of the elastic response.
-    bb.vel = addScaled(bb.vel, n, strikeAB.knockback + strikeBA.recoil);
-    ba.vel = addScaled(ba.vel, n, -(strikeBA.knockback + strikeAB.recoil));
+    // Extra knockback/recoil on top of the elastic response. Knockback starts
+    // softer so the opening seconds are fights, not a wave of ring-outs.
+    const knock = this.openingKnockbackScale();
+    bb.vel = addScaled(bb.vel, n, strikeAB.knockback * knock + strikeBA.recoil);
+    ba.vel = addScaled(
+      ba.vel,
+      n,
+      -(strikeBA.knockback * knock + strikeAB.recoil),
+    );
 
     const sa = world.get(a, "status");
     const sb = world.get(b, "status");
@@ -195,5 +201,12 @@ export class CollisionSystem implements SimSystem {
       ball,
       point: addScaled(bumperPos, n, def.radius),
     });
+  }
+
+  private openingKnockbackScale(): number {
+    const { match, config } = this.ctx;
+    const { openingKnockbackMult, openingKnockbackRamp } = config.combat;
+    const t = Math.min(1, Math.max(0, match.battleTime / openingKnockbackRamp));
+    return openingKnockbackMult + (1 - openingKnockbackMult) * t;
   }
 }

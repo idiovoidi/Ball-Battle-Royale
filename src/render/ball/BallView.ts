@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "../babylon";
 import type { DashPhase, Emotion, Rgb } from "../../components";
 import type { Entity } from "../../core/World";
 import type { Environment } from "../Environment";
@@ -355,7 +355,7 @@ export class BallView {
 
   dispose(): void {
     this.env.removeShadowCaster(this.body);
-    this.trail.dispose();
+    this.trail.dispose(false); // keep the shared softDot texture
     this.face.dispose();
     this.telegraph.dispose(false, false);
     this.telegraphMat.dispose();

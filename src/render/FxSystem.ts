@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "./babylon";
 import type { MatchSession } from "../app/MatchSession";
 import { PICKUPS } from "../config/Pickups";
 import type { FrameSystem } from "../core/System";
@@ -17,10 +17,25 @@ interface Shockwave {
 
 interface Chunk {
   mesh: BABYLON.Mesh;
+  /** Base scale (the mesh is built at size 1). */
+  size: number;
   vel: BABYLON.Vector3;
   spin: BABYLON.Vector3;
   age: number;
 }
+
+interface Burster {
+  ps: BABYLON.ParticleSystem;
+  capacity: number;
+  emitter: BABYLON.Vector3;
+}
+
+/** Particle capacities a burst can be served from; bursts round up to one. */
+const BURST_CAPACITIES = [24, 64, 160];
+/** Bursts beyond this many at once are skipped, so 4x brawls stay cheap. */
+const MAX_ACTIVE_BURSTS = 28;
+const MAX_ACTIVE_SHOCKWAVES = 16;
+const CHUNKS_PER_DEATH = 10;
 
 interface BurstOptions {
   count: number;
@@ -32,11 +47,21 @@ interface BurstOptions {
   spread?: number;
 }
 
-/** Event-driven particle bursts, shockwaves and death debris. */
+/**
+ * Event-driven particle bursts, shockwaves and death debris. Particle systems,
+ * shockwave meshes and debris are pooled and reused, because a match fires
+ * hundreds of impacts and creating Babylon objects per hit causes GC and
+ * shader-compile hitches.
+ */
 export class FxSystem implements FrameSystem {
   private readonly shockwaves: Shockwave[] = [];
+  private readonly idleShockwaves: Shockwave[] = [];
   private readonly chunks: Chunk[] = [];
-  private readonly chunkMaterials = new Set<BABYLON.StandardMaterial>();
+  private readonly idleChunks: BABYLON.Mesh[][] = [[], [], []];
+  private readonly chunkMaterials = new Map<string, BABYLON.StandardMaterial>();
+  private readonly idleBursters = new Map<number, Burster[]>();
+  private readonly allBursters: Burster[] = [];
+  private activeBursts = 0;
   private readonly unsubscribers: (() => void)[] = [];
 
   constructor(
@@ -156,39 +181,65 @@ export class FxSystem implements FrameSystem {
   }
 
   private burst(pos: BABYLON.Vector3, o: BurstOptions): void {
-    const ps = new BABYLON.ParticleSystem("burst", o.count, this.env.scene);
-    ps.particleTexture = this.env.textures.softDot;
-    ps.emitter = pos;
+    if (this.activeBursts >= MAX_ACTIVE_BURSTS) return;
+    const capacity =
+      BURST_CAPACITIES.find((c) => c >= o.count) ??
+      BURST_CAPACITIES[BURST_CAPACITIES.length - 1];
+    const burster =
+      this.idleBursters.get(capacity)?.pop() ?? this.createBurster(capacity);
+    const { ps } = burster;
+
+    burster.emitter.copyFrom(pos);
     const spread = o.spread ?? 0.1;
-    ps.minEmitBox = new BABYLON.Vector3(-spread, -spread * 0.3, -spread);
-    ps.maxEmitBox = new BABYLON.Vector3(spread, spread * 0.3, spread);
-    ps.direction1 = new BABYLON.Vector3(-1, 0.4, -1);
-    ps.direction2 = new BABYLON.Vector3(1, 1.4, 1);
-    ps.color1 = new BABYLON.Color4(o.color.r, o.color.g, o.color.b, 1);
-    ps.color2 = new BABYLON.Color4(
+    ps.minEmitBox.set(-spread, -spread * 0.3, -spread);
+    ps.maxEmitBox.set(spread, spread * 0.3, spread);
+    ps.color1.set(o.color.r, o.color.g, o.color.b, 1);
+    ps.color2.set(
       Math.min(1, o.color.r + 0.4),
       Math.min(1, o.color.g + 0.4),
       Math.min(1, o.color.b + 0.4),
       1,
     );
-    ps.colorDead = new BABYLON.Color4(
-      o.color.r * 0.3,
-      o.color.g * 0.3,
-      o.color.b * 0.3,
-      0,
-    );
+    ps.colorDead.set(o.color.r * 0.3, o.color.g * 0.3, o.color.b * 0.3, 0);
     ps.minSize = o.size[0];
     ps.maxSize = o.size[1];
     ps.minLifeTime = o.life[0];
     ps.maxLifeTime = o.life[1];
     ps.minEmitPower = o.power[0];
     ps.maxEmitPower = o.power[1];
-    ps.gravity = new BABYLON.Vector3(0, o.gravity ?? -6, 0);
-    ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
-    ps.manualEmitCount = o.count;
+    ps.gravity.set(0, o.gravity ?? -6, 0);
+    ps.manualEmitCount = Math.min(o.count, capacity);
     ps.targetStopDuration = o.life[1] + 0.1;
-    ps.disposeOnStop = true;
+    ps.reset();
     ps.start();
+    this.activeBursts++;
+  }
+
+  private createBurster(capacity: number): Burster {
+    const ps = new BABYLON.ParticleSystem("burst", capacity, this.env.scene);
+    const emitter = new BABYLON.Vector3();
+    ps.particleTexture = this.env.textures.softDot;
+    ps.emitter = emitter;
+    ps.minEmitBox = new BABYLON.Vector3();
+    ps.maxEmitBox = new BABYLON.Vector3();
+    ps.direction1 = new BABYLON.Vector3(-1, 0.4, -1);
+    ps.direction2 = new BABYLON.Vector3(1, 1.4, 1);
+    ps.color1 = new BABYLON.Color4();
+    ps.color2 = new BABYLON.Color4();
+    ps.colorDead = new BABYLON.Color4();
+    ps.gravity = new BABYLON.Vector3();
+    ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
+    ps.disposeOnStop = false;
+    const burster: Burster = { ps, capacity, emitter };
+    // Fires once the burst has stopped and its last particle has died.
+    ps.onAnimationEnd = () => {
+      this.activeBursts = Math.max(0, this.activeBursts - 1);
+      const idle = this.idleBursters.get(capacity) ?? [];
+      idle.push(burster);
+      this.idleBursters.set(capacity, idle);
+    };
+    this.allBursters.push(burster);
+    return burster;
   }
 
   private shockwave(
@@ -196,40 +247,59 @@ export class FxSystem implements FrameSystem {
     color: BABYLON.Color3,
     size: number,
   ): void {
+    if (this.shockwaves.length >= MAX_ACTIVE_SHOCKWAVES) return;
+    const s = this.idleShockwaves.pop() ?? this.createShockwave();
+    s.mesh.position.set(pos.x, 0.06, pos.z);
+    s.mesh.scaling.set(0.3, 1, 0.3);
+    s.mesh.setEnabled(true);
+    s.mat.emissiveColor.copyFrom(color);
+    s.mat.alpha = 1;
+    s.age = 0;
+    s.life = 0.45;
+    s.size = size;
+    this.shockwaves.push(s);
+  }
+
+  private createShockwave(): Shockwave {
     const mesh = BABYLON.MeshBuilder.CreateGround(
       "shock",
       { width: 1, height: 1 },
       this.env.scene,
     );
-    mesh.position.set(pos.x, 0.06, pos.z);
     const mat = new BABYLON.StandardMaterial("shockMat", this.env.scene);
     mat.disableLighting = true;
-    mat.emissiveColor = color;
+    mat.emissiveColor = new BABYLON.Color3();
     mat.opacityTexture = this.env.textures.ring;
     mat.backFaceCulling = false;
     mesh.material = mat;
     mesh.isPickable = false;
-    this.shockwaves.push({ mesh, mat, age: 0, life: 0.45, size });
+    return { mesh, mat, age: 0, life: 0.45, size: 1 };
   }
 
   private shatter(pos: BABYLON.Vector3, color: BABYLON.Color3): void {
-    const mat = new BABYLON.StandardMaterial("chunkMat", this.env.scene);
-    mat.diffuseColor = color;
-    mat.emissiveColor = color.scale(0.3);
-    this.chunkMaterials.add(mat);
-    for (let i = 0; i < 10; i++) {
-      const mesh = BABYLON.MeshBuilder.CreatePolyhedron(
-        "chunk",
-        { type: i % 3, size: 0.12 + Math.random() * 0.12 },
-        this.env.scene,
-      );
-      mesh.position.copyFrom(pos);
-      mesh.material = mat;
+    const mat = this.chunkMaterial(color);
+    for (let i = 0; i < CHUNKS_PER_DEATH; i++) {
+      const type = i % 3;
+      const mesh =
+        this.idleChunks[type].pop() ??
+        BABYLON.MeshBuilder.CreatePolyhedron(
+          "chunk",
+          { type, size: 1 },
+          this.env.scene,
+        );
+      const size = 0.12 + Math.random() * 0.12;
       mesh.isPickable = false;
+      mesh.material = mat;
+      mesh.position.copyFrom(pos);
+      mesh.rotation.setAll(0);
+      mesh.scaling.setAll(size);
+      mesh.setEnabled(true);
+      mesh.metadata = { chunkType: type };
       const a = Math.random() * Math.PI * 2;
       const power = 3 + Math.random() * 5;
       this.chunks.push({
         mesh,
+        size,
         vel: new BABYLON.Vector3(
           Math.cos(a) * power,
           4 + Math.random() * 5,
@@ -245,6 +315,19 @@ export class FxSystem implements FrameSystem {
     }
   }
 
+  /** One shared material per ball colour, kept for the match. */
+  private chunkMaterial(color: BABYLON.Color3): BABYLON.StandardMaterial {
+    const key = color.toHexString();
+    let mat = this.chunkMaterials.get(key);
+    if (!mat) {
+      mat = new BABYLON.StandardMaterial("chunkMat", this.env.scene);
+      mat.diffuseColor = color.clone();
+      mat.emissiveColor = color.scale(0.3);
+      this.chunkMaterials.set(key, mat);
+    }
+    return mat;
+  }
+
   @guarded()
   update(dt: number): void {
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
@@ -255,9 +338,9 @@ export class FxSystem implements FrameSystem {
       s.mesh.scaling.set(scale, 1, scale);
       s.mat.alpha = Math.max(0, 1 - t);
       if (t >= 1) {
-        s.mesh.dispose();
-        s.mat.dispose();
+        s.mesh.setEnabled(false);
         this.shockwaves.splice(i, 1);
+        this.idleShockwaves.push(s);
       }
     }
 
@@ -278,25 +361,35 @@ export class FxSystem implements FrameSystem {
         c.spin.scaleInPlace(0.6);
       }
       if (c.age > 2.2)
-        c.mesh.scaling.setAll(Math.max(0, 1 - (c.age - 2.2) * 2));
+        c.mesh.scaling.setAll(c.size * Math.max(0, 1 - (c.age - 2.2) * 2));
       if (c.age > 2.7 || c.mesh.position.y < -40) {
-        c.mesh.dispose();
+        c.mesh.setEnabled(false);
         this.chunks.splice(i, 1);
+        this.idleChunks[c.mesh.metadata?.chunkType ?? 0].push(c.mesh);
       }
     }
-    if (this.chunks.length === 0 && this.chunkMaterials.size > 0) {
-      this.chunkMaterials.forEach((m) => m.dispose());
-      this.chunkMaterials.clear();
-    }
+  }
+
+  /** Live particle systems, shockwaves and debris meshes (for tests and debugging). */
+  get pooledCounts(): { bursts: number; shockwaves: number; chunks: number } {
+    return {
+      bursts: this.allBursters.length,
+      shockwaves: this.shockwaves.length + this.idleShockwaves.length,
+      chunks:
+        this.chunks.length +
+        this.idleChunks.reduce((n, list) => n + list.length, 0),
+    };
   }
 
   dispose(): void {
     this.unsubscribers.forEach((u) => u());
-    this.shockwaves.forEach((s) => {
+    this.allBursters.forEach((b) => b.ps.dispose(false));
+    [...this.shockwaves, ...this.idleShockwaves].forEach((s) => {
       s.mesh.dispose();
       s.mat.dispose();
     });
     this.chunks.forEach((c) => c.mesh.dispose());
+    this.idleChunks.forEach((list) => list.forEach((m) => m.dispose()));
     this.chunkMaterials.forEach((m) => m.dispose());
   }
 }

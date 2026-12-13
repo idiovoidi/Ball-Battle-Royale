@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "../babylon";
 import type { Emotion } from "../../components";
 import type { MaterialLibrary } from "../Materials";
 

@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "./babylon";
 import type { Rgb } from "../components";
 
 export const toColor3 = (c: Rgb | [number, number, number]): BABYLON.Color3 =>

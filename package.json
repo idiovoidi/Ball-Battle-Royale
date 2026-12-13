@@ -1,5 +1,5 @@
 {
-  "name": "babylontut",
+  "name": "ball-battle-royale",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -11,14 +11,11 @@
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "sim": "vite-node scripts/balance.ts"
   },
   "dependencies": {
-    "babylonjs": "^8.15.1",
-    "babylonjs-gui": "^8.15.1",
-    "babylonjs-inspector": "^8.15.1",
-    "babylonjs-loaders": "^8.15.1",
-    "cannon-es": "^0.20.0"
+    "@babylonjs/core": "^8.25.0"
   },
   "devDependencies": {
     "@types/jsdom": "^27.0.0",
@@ -33,7 +30,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.48.1",
     "vite": "^7.0.3",
-    "vite-plugin-compression": "^0.5.1",
+    "vite-node": "^3.2.4",
     "vitest": "^3.2.4"
   }
 }

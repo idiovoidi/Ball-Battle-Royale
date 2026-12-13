@@ -8,6 +8,8 @@ import { guarded } from "../../utils/Decorators";
 export class ZoneSystem implements SimSystem {
   readonly name = "zone";
   private stepIndex = 0;
+  /** Earliest time the next collapse may begin once few balls are left. */
+  private pulledAt: number | null = null;
 
   constructor(private readonly ctx: SimContext) {}
 
@@ -17,21 +19,23 @@ export class ZoneSystem implements SimSystem {
     if (!match.isCombatActive) return;
 
     const step = config.zone.schedule[this.stepIndex];
-    match.nextCollapse = step ? { ring: step.ring, at: step.at } : null;
+    const at = step ? this.collapseTime(step.at) : Infinity;
+    match.nextCollapse = step ? { ring: step.ring, at } : null;
 
     if (step) {
       const ring = arena.rings[step.ring];
-      const warnAt = step.at - config.zone.warnDuration;
+      const warnAt = at - config.zone.warnDuration;
       if (!ring.warned && match.battleTime >= warnAt) {
         ring.warned = true;
         bus.emit("ringWarning", {
           ring: ring.index,
-          collapseIn: step.at - match.battleTime,
+          collapseIn: at - match.battleTime,
         });
       }
-      if (!ring.collapsing && match.battleTime >= step.at) {
+      if (!ring.collapsing && match.battleTime >= at) {
         this.beginCollapse(ring);
         this.stepIndex++;
+        this.pulledAt = null;
       }
     }
 
@@ -51,6 +55,22 @@ export class ZoneSystem implements SimSystem {
         }
       }
     }
+  }
+
+  /**
+   * Scheduled collapse time, pulled forward once few balls are left so the
+   * endgame doesn't stall on a big empty arena.
+   */
+  private collapseTime(scheduled: number): number {
+    const { match, config } = this.ctx;
+    if (match.aliveCount > config.zone.fewLeft) return scheduled;
+    if (this.pulledAt === null) {
+      this.pulledAt =
+        match.battleTime +
+        config.zone.warnDuration +
+        config.zone.fewLeftCollapseDelay;
+    }
+    return Math.min(scheduled, this.pulledAt);
   }
 
   private beginCollapse(ring: RingState): void {
