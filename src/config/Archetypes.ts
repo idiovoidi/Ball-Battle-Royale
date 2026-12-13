@@ -76,7 +76,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.15,
       chaos: 0.3,
     },
-    body: { radius: 0.74, density: 1.05, maxHp: 150, maxSpeed: 6.6, accel: 20 },
+    body: { radius: 0.74, density: 1.05, maxHp: 142, maxSpeed: 6.6, accel: 20 },
   },
   tactician: {
     id: "tactician",
@@ -94,7 +94,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.7,
       chaos: 0.08,
     },
-    body: { radius: 0.66, density: 1, maxHp: 145, maxSpeed: 7.4, accel: 23 },
+    body: { radius: 0.66, density: 1, maxHp: 150, maxSpeed: 7.4, accel: 23 },
   },
   survivor: {
     id: "survivor",
@@ -102,8 +102,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
     icon: "🛡️",
     blurb: "Lets others fight, then picks off the winner.",
     traits: {
-      aggression: 0.2,
-      caution: 0.9,
+      aggression: 0.3,
+      caution: 0.8,
       cunning: 0.6,
       greed: 0.55,
       vengeance: 0.2,
@@ -112,7 +112,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.85,
       chaos: 0.12,
     },
-    body: { radius: 0.6, density: 0.95, maxHp: 115, maxSpeed: 7.8, accel: 24 },
+    body: { radius: 0.6, density: 0.95, maxHp: 100, maxSpeed: 7.2, accel: 24 },
   },
   scavenger: {
     id: "scavenger",
@@ -130,7 +130,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.4,
       chaos: 0.2,
     },
-    body: { radius: 0.62, density: 1, maxHp: 118, maxSpeed: 7.7, accel: 23 },
+    body: { radius: 0.62, density: 1.08, maxHp: 128, maxSpeed: 7.7, accel: 23 },
   },
   bully: {
     id: "bully",
@@ -148,7 +148,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.35,
       chaos: 0.15,
     },
-    body: { radius: 0.72, density: 1.05, maxHp: 135, maxSpeed: 6.9, accel: 21 },
+    body: { radius: 0.72, density: 1.18, maxHp: 160, maxSpeed: 6.9, accel: 21 },
   },
   avenger: {
     id: "avenger",
@@ -166,7 +166,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.3,
       chaos: 0.2,
     },
-    body: { radius: 0.68, density: 1, maxHp: 130, maxSpeed: 7, accel: 21 },
+    body: { radius: 0.68, density: 1, maxHp: 140, maxSpeed: 7, accel: 21 },
   },
   juggernaut: {
     id: "juggernaut",
@@ -184,7 +184,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.75,
       chaos: 0.1,
     },
-    body: { radius: 0.84, density: 0.88, maxHp: 150, maxSpeed: 5.6, accel: 16 },
+    body: { radius: 0.84, density: 0.8, maxHp: 145, maxSpeed: 5.6, accel: 16 },
   },
   wildcard: {
     id: "wildcard",
@@ -202,7 +202,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDef> = {
       patience: 0.5,
       chaos: 0.9,
     },
-    body: { radius: 0.68, density: 1, maxHp: 125, maxSpeed: 7, accel: 21 },
+    body: { radius: 0.68, density: 1, maxHp: 132, maxSpeed: 7, accel: 21 },
   },
 };
 

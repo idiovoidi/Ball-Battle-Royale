@@ -11,7 +11,8 @@
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "sim": "vite-node scripts/balance.ts"
   },
   "dependencies": {
     "babylonjs": "^8.15.1",
