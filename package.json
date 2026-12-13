@@ -15,7 +15,7 @@
     "sim": "vite-node scripts/balance.ts"
   },
   "dependencies": {
-    "babylonjs": "^8.15.1",
+    "@babylonjs/core": "^8.25.0",
     "babylonjs-gui": "^8.15.1",
     "babylonjs-inspector": "^8.15.1",
     "babylonjs-loaders": "^8.15.1",

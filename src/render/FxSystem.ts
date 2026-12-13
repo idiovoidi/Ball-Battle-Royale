@@ -1,4 +1,4 @@
-import * as BABYLON from "babylonjs";
+import * as BABYLON from "./babylon";
 import type { MatchSession } from "../app/MatchSession";
 import { PICKUPS } from "../config/Pickups";
 import type { FrameSystem } from "../core/System";
