@@ -59,6 +59,10 @@ describe("render smoke test", () => {
     stop();
     Logger.OnNewCacheEntry = () => {};
 
+    // Shared textures must survive balls being eliminated and bursts ending,
+    // and bursts are pooled rather than piling up one system per hit.
+    expect(env.textures.softDot.getInternalTexture()).not.toBeNull();
+    expect(env.scene.particleSystems.length).toBeLessThan(60);
     expect(session.match.phase).toBe("finished");
     expect(errors).toEqual([]);
     views.dispose();

@@ -355,7 +355,7 @@ export class BallView {
 
   dispose(): void {
     this.env.removeShadowCaster(this.body);
-    this.trail.dispose();
+    this.trail.dispose(false); // keep the shared softDot texture
     this.face.dispose();
     this.telegraph.dispose(false, false);
     this.telegraphMat.dispose();
