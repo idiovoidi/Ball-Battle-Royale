@@ -11,6 +11,8 @@ export interface Identity {
   color: Rgb;
   css: string;
   index: number;
+  /** Team index in team modes; null in free-for-all. */
+  team: number | null;
 }
 
 export interface Pickup {

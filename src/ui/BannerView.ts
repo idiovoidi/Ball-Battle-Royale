@@ -1,3 +1,4 @@
+import { MODES, TEAM_NAMES } from "../config/Modes";
 import type { MatchSession } from "../app/MatchSession";
 import { el, Subscriptions, type MatchView } from "./dom";
 
@@ -24,11 +25,14 @@ export class BannerView implements MatchView {
     this.subs.clear();
     this.root.className = "banner";
     const { bus, roster, match } = session;
+    const mode = MODES[session.mode];
     this.show(
-      `${match.totalBalls} BALLS ENTER`,
+      session.mode === "classic"
+        ? `${match.totalBalls} BALLS ENTER`
+        : `${mode.label.toUpperCase()}: ${match.totalBalls} BALLS`,
       "intro",
       2,
-      "Only one rolls away",
+      session.mode === "classic" ? "Only one rolls away" : mode.blurb,
     );
     this.subs.add(
       bus.on("countdown", ({ value }) =>
@@ -53,9 +57,16 @@ export class BannerView implements MatchView {
       }),
       bus.on("matchEnded", ({ winner }) =>
         this.show(
-          winner !== null ? `${roster.nameOf(winner)} WINS!` : "NOBODY WINS",
+          match.winningTeam !== null
+            ? `TEAM ${TEAM_NAMES[match.winningTeam].toUpperCase()} WINS!`
+            : winner !== null
+              ? `${roster.nameOf(winner)} WINS!`
+              : "NOBODY WINS",
           "win",
           3.5,
+          match.winningTeam !== null && winner !== null
+            ? `${roster.nameOf(winner)} rolled last`
+            : undefined,
         ),
       ),
     );

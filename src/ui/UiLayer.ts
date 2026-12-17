@@ -1,3 +1,4 @@
+import type { ModeId } from "../config/Modes";
 import type { MatchSession } from "../app/MatchSession";
 import type { Entity } from "../core/World";
 import type { Projector } from "../render/Projector";
@@ -25,7 +26,7 @@ export class UiLayer {
     host: HTMLElement,
     projector: Projector,
     actions: GameActions,
-    initial: { ballCount: number; muted: boolean },
+    initial: { ballCount: number; muted: boolean; mode: ModeId },
   ) {
     this.root = el("div", "ui", host);
     const nameplates = new NameplateLayer(this.root, projector);
@@ -40,7 +41,7 @@ export class UiLayer {
       "div",
       "help",
       this.root,
-      "Drag to orbit · Wheel to zoom · Click a ball to follow · Space pause · 1/2/3 speed · C camera · N new · R replay · M mute · H hide UI",
+      "Drag to orbit · Wheel to zoom · Click a ball to follow · Space pause · 1/2/3 speed · C camera · G mode · N new · R replay · M mute · H hide UI",
     );
     this.views = [
       nameplates,
@@ -56,6 +57,7 @@ export class UiLayer {
   bind(session: MatchSession): void {
     this.views.forEach((v) => v.bind(session));
     this.controls.setSeed(session.match.seed);
+    this.controls.setMode(session.mode);
   }
 
   setFollowed(entity: Entity | null): void {

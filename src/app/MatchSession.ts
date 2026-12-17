@@ -1,5 +1,11 @@
 import type { ComponentMap, GameWorld } from "../components";
-import { GameConfig, validateConfig, type Config } from "../config/GameConfig";
+import { validateConfig, type Config } from "../config/GameConfig";
+import {
+  DEFAULT_MODE,
+  MODES,
+  configForMode,
+  type ModeId,
+} from "../config/Modes";
 import { EventBus } from "../core/EventBus";
 import { Random } from "../core/Random";
 import type { SimSystem } from "../core/System";
@@ -29,6 +35,9 @@ import { ZoneSystem } from "../systems/world/ZoneSystem";
 export interface MatchSettings {
   ballCount: number;
   seed: number;
+  /** Game mode; defaults to classic. */
+  mode?: ModeId;
+  /** Overrides the mode's config entirely (tests, tuning). */
   config?: Config;
 }
 
@@ -41,6 +50,7 @@ export class MatchSession implements SimContext {
   readonly bus: GameBus = new EventBus<GameEvents>();
   readonly rng: Random;
   readonly config: Config;
+  readonly mode: ModeId;
   readonly arena: ArenaState;
   readonly match: MatchState;
   readonly roster = new Roster();
@@ -53,10 +63,11 @@ export class MatchSession implements SimContext {
   private readonly step: number;
 
   constructor(settings: MatchSettings) {
-    this.config = validateConfig(settings.config ?? GameConfig);
+    this.mode = settings.mode ?? DEFAULT_MODE;
+    this.config = validateConfig(settings.config ?? configForMode(this.mode));
     this.rng = new Random(settings.seed);
     this.arena = new ArenaState(this.config.arena.rings);
-    this.match = new MatchState(settings.seed);
+    this.match = new MatchState(settings.seed, MODES[this.mode].teams);
     this.step = 1 / this.config.sim.stepHz;
 
     this.abilities = new AbilityService(this);
@@ -105,6 +116,11 @@ export class MatchSession implements SimContext {
           total: count,
           archetype: lineup[i],
           name: names[i],
+          // Teams take contiguous arcs of the spawn circle, so sides start facing off.
+          team:
+            this.match.teams > 0
+              ? Math.floor((i * this.match.teams) / count)
+              : null,
         },
         hueOffset,
       );

@@ -61,7 +61,7 @@ export interface GameEvents {
 
   matchEnded: {
     winner: Entity | null;
-    reason: "lastStanding" | "timeLimit" | "draw";
+    reason: "lastStanding" | "teamWin" | "timeLimit" | "draw";
   };
 }
 

@@ -17,6 +17,7 @@ import type { AbilityService } from "../combat/AbilityService";
 import type { DamageService } from "../combat/DamageService";
 import { resolveStrike, type Striker } from "../combat/DamageModel";
 import { effectiveMass } from "../combat/Modifiers";
+import { sameTeam } from "../match/Teams";
 
 /**
  * Ball-vs-ball and ball-vs-bumper collisions. Each ball-vs-ball contact is
@@ -97,7 +98,8 @@ export class CollisionSystem implements SimSystem {
     if (closing <= 0) return;
 
     const key = a < b ? `${a}:${b}` : `${b}:${a}`;
-    const onCooldown = this.pairCooldowns.has(key);
+    // Teammates still bounce off each other, but never strike.
+    const onCooldown = this.pairCooldowns.has(key) || sameTeam(world, a, b);
 
     const approachA = Math.max(0, dot(ba.vel, n));
     const approachB = Math.max(0, -dot(bb.vel, n));

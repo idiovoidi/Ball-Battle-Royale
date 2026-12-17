@@ -1,9 +1,13 @@
 import { MatchSession } from "../app/MatchSession";
 import type { ArchetypeId } from "../config/Archetypes";
+import { DEFAULT_MODE, type ModeId } from "../config/Modes";
 import type { EliminationCause } from "../events/GameEvents";
 
 export interface BalanceReport {
   matches: number;
+  mode: ModeId;
+  /** Wins per team index (team modes only). */
+  teamWins: Record<number, number>;
   /** Wins per archetype. */
   wins: Partial<Record<ArchetypeId, number>>;
   /** Times each archetype started a match. */
@@ -29,7 +33,12 @@ const quantile = (values: number[], p: number): number => {
 /** Runs headless matches and summarises balance and pacing. Deterministic for a given seed list. */
 export function runBalance(
   matches: number,
-  { ballCount = 16, seedBase = 7919, maxSeconds = 300 } = {},
+  {
+    ballCount = 16,
+    seedBase = 7919,
+    maxSeconds = 300,
+    mode = DEFAULT_MODE as ModeId,
+  } = {},
 ): BalanceReport {
   const wins: Partial<Record<ArchetypeId, number>> = {};
   const starts: Partial<Record<ArchetypeId, number>> = {};
@@ -42,9 +51,10 @@ export function runBalance(
   const halfOut: number[] = [];
   const finalGaps: number[] = [];
   let draws = 0;
+  const teamWins: Record<number, number> = {};
 
   for (let i = 1; i <= matches; i++) {
-    const session = new MatchSession({ ballCount, seed: i * seedBase });
+    const session = new MatchSession({ ballCount, seed: i * seedBase, mode });
     const times: number[] = [];
     session.bus.on("eliminated", (e) => {
       causes[e.cause]++;
@@ -59,6 +69,8 @@ export function runBalance(
 
     const winner = session.roster.get(session.match.winner);
     if (session.match.endReason === "draw") draws++;
+    const team = session.match.winningTeam;
+    if (team !== null) teamWins[team] = (teamWins[team] ?? 0) + 1;
     if (winner) wins[winner.archetype] = (wins[winner.archetype] ?? 0) + 1;
     durations.push(session.match.battleTime);
     times.sort((a, b) => a - b);
@@ -76,6 +88,8 @@ export function runBalance(
 
   return {
     matches,
+    mode,
+    teamWins,
     wins,
     starts,
     winIndex,
@@ -106,8 +120,12 @@ export function formatBalance(report: BalanceReport): string {
   const all = c.knockout + c.ringout + c.decay || 1;
   const pct = (n: number) => `${Math.round((n / all) * 100)}%`;
   const d = report.duration;
+  const teams = Object.entries(report.teamWins)
+    .map(([t, n]) => `team ${t}: ${n}`)
+    .join(", ");
   return [
-    `${report.matches} matches, ${report.draws} draws`,
+    `${report.matches} ${report.mode} matches, ${report.draws} draws`,
+    ...(teams ? [`  team wins: ${teams}`] : []),
     ...rows,
     `  causes: ringout ${pct(c.ringout)}, knockout ${pct(c.knockout)}, decay ${pct(c.decay)}`,
     `  length: p10 ${d.p10.toFixed(0)}s, median ${d.median.toFixed(0)}s, p90 ${d.p90.toFixed(0)}s, max ${d.max.toFixed(0)}s`,

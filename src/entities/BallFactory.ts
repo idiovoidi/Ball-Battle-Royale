@@ -8,6 +8,7 @@ import {
   type ArchetypeId,
   type Traits,
 } from "../config/Archetypes";
+import { TEAM_HUES } from "../config/Modes";
 import { BALL_NAMES } from "../config/Names";
 import type { Random } from "../core/Random";
 import { clamp01, type Vec2 } from "../core/Vec2";
@@ -24,6 +25,17 @@ export function hslToRgb(h: number, s: number, l: number): Rgb {
 
 export const rgbToCss = (c: Rgb): string =>
   `rgb(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)})`;
+
+function freeColor(index: number, hueOffset: number): Rgb {
+  return hslToRgb((hueOffset + index * 0.61803398875) % 1, 0.78, 0.56);
+}
+
+/** Team colours: one hue per team, with small shade steps so teammates stay tellable apart. */
+export function teamColor(team: number, index: number): Rgb {
+  const base = TEAM_HUES[team % TEAM_HUES.length];
+  const step = (index * 0.37) % 1;
+  return hslToRgb((base + (step - 0.5) * 0.06 + 1) % 1, 0.8, 0.44 + step * 0.2);
+}
 
 export function rollTraits(def: ArchetypeDef, rng: Random): Traits {
   const traits = { ...def.traits };
@@ -52,6 +64,8 @@ export interface BallSpawn {
   total: number;
   archetype: ArchetypeId;
   name: string;
+  /** Team index in team modes; null in free-for-all. */
+  team?: number | null;
 }
 
 export function pickNames(count: number, rng: Random): string[] {
@@ -74,8 +88,11 @@ export function createBall(
   const mass = def.body.density * (radius / REFERENCE_RADIUS) ** 2;
   const maxHp = Math.round(def.body.maxHp * rng.range(0.92, 1.08));
 
-  const hue = (hueOffset + spawn.index * 0.61803398875) % 1;
-  const color = hslToRgb(hue, 0.78, 0.56);
+  const team = spawn.team ?? null;
+  const color =
+    team === null
+      ? freeColor(spawn.index, hueOffset)
+      : teamColor(team, spawn.index);
 
   const e = world.create();
   world.add(e, "identity", {
@@ -83,6 +100,7 @@ export function createBall(
     color,
     css: rgbToCss(color),
     index: spawn.index,
+    team,
   });
   world.add(e, "personality", { archetype: def.id, traits });
   world.add(e, "transform", {
@@ -157,6 +175,7 @@ export function createBall(
     color,
     css: rgbToCss(color),
     archetype: def.id,
+    team,
     traits,
     alive: true,
     hp: maxHp,

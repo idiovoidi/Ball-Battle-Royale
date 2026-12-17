@@ -1,4 +1,5 @@
 import type { MatchSession } from "../app/MatchSession";
+import { TEAM_NAMES } from "../config/Modes";
 import { ARCHETYPES } from "../config/Archetypes";
 import {
   el,
@@ -53,8 +54,11 @@ export class ResultsView implements MatchView {
       .list()
       .sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99));
     const winner = roster.get(match.winner);
+    const team =
+      match.winningTeam !== null ? TEAM_NAMES[match.winningTeam] : null;
     const reason = {
       lastStanding: "Last ball rolling",
+      teamWin: `Team ${team ?? "?"} cleared the arena`,
       timeLimit: "Time ran out: healthiest ball wins",
       draw: "Everyone fell together",
     }[match.endReason ?? "draw"];
@@ -63,6 +67,10 @@ export class ResultsView implements MatchView {
     const head = el("div", "results-head", this.body);
     if (winner) {
       el("div", "results-trophy", head, "🏆");
+      if (team !== null) {
+        const banner = el("div", "results-team", head, `Team ${team} wins`);
+        banner.style.color = winner.css;
+      }
       const name = el("div", "results-winner", head, winner.name);
       name.style.color = winner.css;
       el(

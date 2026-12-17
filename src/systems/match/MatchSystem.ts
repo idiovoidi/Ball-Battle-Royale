@@ -4,6 +4,7 @@ import type { MatchPhase } from "../../resources/MatchState";
 import type { SimContext } from "../../resources/SimContext";
 import { guarded } from "../../utils/Decorators";
 import type { DamageService } from "../combat/DamageService";
+import { teamOf } from "./Teams";
 
 const DECAY_TICK = 0.5;
 
@@ -97,9 +98,20 @@ export class MatchSystem implements SimSystem {
     const alive = world.query("health", "identity");
     const falling = alive.filter((e) => world.has(e, "falling"));
 
+    if (match.teams > 0 && alive.length > 1 && falling.length === 0) {
+      const team = teamOf(world, alive[0]);
+      if (team !== null && alive.every((e) => teamOf(world, e) === team)) {
+        match.winningTeam = team;
+        this.finish(this.healthiest(alive), "teamWin");
+        return;
+      }
+    }
+
     if (alive.length <= 1 && falling.length === 0) {
-      if (alive.length === 1) this.finish(alive[0], "lastStanding");
-      else {
+      if (alive.length === 1) {
+        if (match.teams > 0) match.winningTeam = teamOf(world, alive[0]);
+        this.finish(alive[0], "lastStanding");
+      } else {
         const best = roster.list().find((r) => r.placement === 1);
         this.finish(best?.entity ?? null, "draw");
       }
@@ -108,19 +120,26 @@ export class MatchSystem implements SimSystem {
 
     if (match.battleTime >= config.match.timeLimit) {
       const standing = alive.filter((e) => !world.has(e, "falling"));
-      const winner = standing.reduce<Entity | null>((best, e) => {
-        if (best === null) return e;
-        const h = world.require(e, "health");
-        const hb = world.require(best, "health");
-        return h.hp / h.max > hb.hp / hb.max ? e : best;
-      }, null);
+      const winner = this.healthiest(standing);
+      if (match.teams > 0 && winner !== null)
+        match.winningTeam = teamOf(world, winner);
       this.finish(winner, "timeLimit");
     }
   }
 
+  private healthiest(balls: Entity[]): Entity | null {
+    const { world } = this.ctx;
+    return balls.reduce<Entity | null>((best, e) => {
+      if (best === null) return e;
+      const h = world.require(e, "health");
+      const hb = world.require(best, "health");
+      return h.hp / h.max > hb.hp / hb.max ? e : best;
+    }, null);
+  }
+
   private finish(
     winner: Entity | null,
-    reason: "lastStanding" | "timeLimit" | "draw",
+    reason: "lastStanding" | "teamWin" | "timeLimit" | "draw",
   ): void {
     const { match, roster, bus } = this.ctx;
     match.winner = winner;
