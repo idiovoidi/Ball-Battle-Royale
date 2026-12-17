@@ -37,6 +37,9 @@ export class StandingsView implements MatchView {
     this.rows.forEach((row, e) =>
       row.node.classList.toggle("followed", e === entity),
     );
+    // The list may scroll once the focus card takes the space below it.
+    if (entity !== null)
+      this.rows.get(entity)?.node.scrollIntoView({ block: "nearest" });
   }
 
   bind(session: MatchSession): void {
