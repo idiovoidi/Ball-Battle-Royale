@@ -1,6 +1,12 @@
 import * as BABYLON from "../render/babylon";
 import { AudioSystem } from "../audio/AudioSystem";
 import { GameConfig } from "../config/GameConfig";
+import {
+  DEFAULT_MODE,
+  MODE_IDS,
+  parseMode,
+  type ModeId,
+} from "../config/Modes";
 import { Random } from "../core/Random";
 import type { Entity } from "../core/World";
 import { CameraDirector } from "../render/CameraDirector";
@@ -13,13 +19,14 @@ import { MatchSession } from "./MatchSession";
 import { MatchViews } from "./MatchViews";
 
 const BALL_COUNT_KEY = "bbr.ballCount";
+const MODE_KEY = "bbr.mode";
 const MAX_FRAME = 0.1;
 /** Real seconds the action freezes on a knockout / a heavy hit. */
 const HIT_STOP_KO = 0.09;
 const HIT_STOP_HEAVY = 0.045;
 const HEAVY_IMPACT = 13;
 /** Keys that should fire once per press, not on key repeat. */
-const NO_REPEAT = new Set([" ", "c", "n", "r", "m", "h"]);
+const NO_REPEAT = new Set([" ", "c", "n", "r", "m", "h", "g"]);
 
 /** Reads a shared `?seed=` from the page address, if any. */
 function seedFromUrl(): number | null {
@@ -35,13 +42,24 @@ function seedFromUrl(): number | null {
   );
 }
 
-/** Keeps the address bar on the current seed so it can be shared. */
-function writeSeedToUrl(seed: number): void {
+/** Reads a shared `?mode=` from the page address, if any. */
+function modeFromUrl(): ModeId | null {
+  return attempt(
+    "Game.modeFromUrl",
+    () => parseMode(new URLSearchParams(window.location.search).get("mode")),
+    null,
+  );
+}
+
+/** Keeps the address bar on the current seed and mode so it can be shared. */
+function writeMatchToUrl(seed: number, mode: ModeId): void {
   attempt(
-    "Game.writeSeedToUrl",
+    "Game.writeMatchToUrl",
     () => {
       const url = new URL(window.location.href);
       url.searchParams.set("seed", String(seed));
+      if (mode === DEFAULT_MODE) url.searchParams.delete("mode");
+      else url.searchParams.set("mode", mode);
       window.history.replaceState(null, "", url);
     },
     undefined,
@@ -66,6 +84,7 @@ export class Game implements GameActions {
   private hitStop = 0;
   private autoRestartIn = -1;
   private ballCount: number;
+  private mode: ModeId;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.engine = new BABYLON.Engine(
@@ -84,10 +103,20 @@ export class Game implements GameActions {
       GameConfig.match.defaultBallCount,
     );
 
+    this.mode =
+      modeFromUrl() ??
+      attempt(
+        "Game.loadMode",
+        () => parseMode(localStorage.getItem(MODE_KEY)),
+        null,
+      ) ??
+      DEFAULT_MODE;
+
     const projector = new Projector(this.env.scene, this.env.camera, canvas);
     this.ui = new UiLayer(document.body, projector, this, {
       ballCount: this.ballCount,
       muted: this.audio.muted,
+      mode: this.mode,
     });
     this.camera.onFollowChanged = (entity) => {
       this.ui.setFollowed(entity);
@@ -107,7 +136,11 @@ export class Game implements GameActions {
     this.camera.detach();
     this.audio.detach();
 
-    this.session = new MatchSession({ ballCount: this.ballCount, seed });
+    this.session = new MatchSession({
+      ballCount: this.ballCount,
+      seed,
+      mode: this.mode,
+    });
     this.views = new MatchViews(this.env, this.session);
     this.camera.attach(this.session);
     this.audio.attach(this.session);
@@ -115,7 +148,7 @@ export class Game implements GameActions {
     this.slowMo = 0;
     this.hitStop = 0;
     this.autoRestartIn = -1;
-    writeSeedToUrl(seed);
+    writeMatchToUrl(seed, this.mode);
 
     this.session.bus.on("eliminated", ({ cause }) => {
       if (this.session.match.aliveCount <= 1) this.slowMo = 1.6;
@@ -197,6 +230,7 @@ export class Game implements GameActions {
         r: () => this.replay(),
         m: () => this.ui.controls.setMuted(this.toggleMute()),
         h: () => this.ui.toggleHidden(),
+        g: () => this.cycleMode(),
         Escape: () => this.follow(null),
       };
       const handler = handlers[key];
@@ -246,6 +280,21 @@ export class Game implements GameActions {
       () => localStorage.setItem(BALL_COUNT_KEY, String(count)),
       undefined,
     );
+  }
+
+  setMode(mode: ModeId): void {
+    this.mode = mode;
+    attempt(
+      "Game.saveMode",
+      () => localStorage.setItem(MODE_KEY, mode),
+      undefined,
+    );
+    this.newMatch();
+  }
+
+  private cycleMode(): void {
+    const next = MODE_IDS[(MODE_IDS.indexOf(this.mode) + 1) % MODE_IDS.length];
+    this.setMode(next);
   }
 
   toggleMute(): boolean {

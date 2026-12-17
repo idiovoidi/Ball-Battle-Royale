@@ -1,4 +1,5 @@
 import { GameConfig } from "../config/GameConfig";
+import { MODES, MODE_IDS, type ModeId } from "../config/Modes";
 import { el, type GameActions } from "./dom";
 
 const SPEEDS = [1, 2, 4];
@@ -13,11 +14,12 @@ export class ControlsView {
   private readonly seed: HTMLElement;
   private seedValue = 0;
   private readonly countLabel: HTMLElement;
+  private readonly modeSelect: HTMLSelectElement;
 
   constructor(
     parent: HTMLElement,
     actions: GameActions,
-    initial: { ballCount: number; muted: boolean },
+    initial: { ballCount: number; muted: boolean; mode: ModeId },
   ) {
     this.root = el("div", "controls panel", parent);
 
@@ -35,6 +37,26 @@ export class ControlsView {
       this.setCamera(actions.cycleCamera()),
     );
     this.divider();
+
+    const modeLabel = el("label", "control-mode", this.root);
+    modeLabel.title = "Game mode (G cycles)";
+    this.modeSelect = el("select", "", modeLabel);
+    for (const id of MODE_IDS) {
+      const option = el(
+        "option",
+        "",
+        this.modeSelect,
+        `${MODES[id].icon} ${MODES[id].label}`,
+      );
+      option.value = id;
+      option.title = MODES[id].blurb;
+    }
+    this.modeSelect.value = initial.mode;
+    this.modeSelect.addEventListener("change", () => {
+      actions.setMode(this.modeSelect.value as ModeId);
+      this.modeSelect.blur();
+    });
+    this.modeSelect.addEventListener("keydown", (e) => e.stopPropagation());
 
     const count = el("label", "control-count", this.root);
     el("span", "", count, "Balls");
@@ -113,6 +135,10 @@ export class ControlsView {
 
   setMuted(muted: boolean): void {
     this.mute.textContent = muted ? "🔇" : "🔊";
+  }
+
+  setMode(mode: ModeId): void {
+    this.modeSelect.value = mode;
   }
 
   setSeed(seed: number): void {

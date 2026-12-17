@@ -1,4 +1,5 @@
 import type { MatchSession } from "../app/MatchSession";
+import type { ModeId } from "../config/Modes";
 import type { Entity } from "../core/World";
 
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -52,6 +53,8 @@ export interface GameActions {
   newMatch(): void;
   replay(): void;
   setBallCount(count: number): void;
+  /** Switches mode and starts a fresh match in it. */
+  setMode(mode: ModeId): void;
   toggleMute(): boolean;
   follow(entity: Entity | null): void;
 }

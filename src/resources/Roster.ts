@@ -9,6 +9,8 @@ export interface RosterEntry {
   color: Rgb;
   css: string;
   archetype: ArchetypeId;
+  /** Team index in team modes; null in free-for-all. */
+  team: number | null;
   traits: Traits;
   alive: boolean;
   hp: number;

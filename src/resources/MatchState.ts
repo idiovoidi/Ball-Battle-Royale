@@ -14,10 +14,18 @@ export class MatchState {
   aliveCount = 0;
   killLeader: Entity | null = null;
   winner: Entity | null = null;
-  endReason: "lastStanding" | "timeLimit" | "draw" | null = null;
+  endReason: "lastStanding" | "teamWin" | "timeLimit" | "draw" | null = null;
+  /** Team that won a team match, if any. */
+  winningTeam: number | null = null;
   nextCollapse: { ring: number; at: number } | null = null;
 
-  constructor(readonly seed: number) {}
+  /**
+   * @param teams number of teams; 0 means free-for-all.
+   */
+  constructor(
+    readonly seed: number,
+    readonly teams = 0,
+  ) {}
 
   get isCombatActive(): boolean {
     return this.phase === "battle" || this.phase === "suddenDeath";

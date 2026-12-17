@@ -2,6 +2,7 @@ import type { PickupKind } from "../../config/Pickups";
 import { dot, len, normalize, sub, type Vec2 } from "../../core/Vec2";
 import type { Entity } from "../../core/World";
 import type { SimContext } from "../../resources/SimContext";
+import { sameTeam } from "../match/Teams";
 
 export interface SeenBall {
   e: Entity;
@@ -82,6 +83,8 @@ export function perceive(ctx: SimContext, self: Entity): Perception {
   const balls: SeenBall[] = [];
   for (const other of world.query("transform", "body", "health", "brain")) {
     if (other === self || world.has(other, "falling")) continue;
+    // Teammates are not targets or threats; they only get bumped into.
+    if (sameTeam(world, self, other)) continue;
     const ot = world.require(other, "transform");
     const delta = sub(ot.pos, t.pos);
     const d = len(delta);

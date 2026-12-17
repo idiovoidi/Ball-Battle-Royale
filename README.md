@@ -19,6 +19,11 @@ https://github.com/idiovoidi/Ball-Battle-Royale/raw/main/docs/gameplay.mp4
 - Live standings, kill feed, and a stat panel for any ball you click
 - Director, overview and follow cameras; adjustable speed, ball count, seeds and replays
 - Procedural audio and visual effects
+- Four game modes (pick from the mode menu, press G, or add `?mode=` to the address):
+  - **Classic**: every ball for itself
+  - **Blitz** (`?mode=blitz`): the arena falls twice as fast, every round ends inside 95 seconds
+  - **Chaos** (`?mode=chaos`): pickups rain down, five stronger bumpers, bigger knockback
+  - **Teams** (`?mode=teams`): Red against Blue, no friendly fire, last team rolling wins
 
 ## Getting started
 
@@ -28,6 +33,7 @@ npm run dev      # start the dev server
 npm run build    # production build
 npm run test:run # run tests
 npm run lint
+npm run sim -- 150 16 7919 teams # balance sim for a mode
 ```
 
 ## Controls
@@ -39,6 +45,7 @@ npm run lint
 | Space | Pause |
 | 1 / 2 / 3 | 1x / 2x / 4x speed |
 | C | Cycle camera |
+| G | Next game mode |
 | N | New match |
 | R | Replay |
 | M | Mute |
