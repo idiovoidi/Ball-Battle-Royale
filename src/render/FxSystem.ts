@@ -132,6 +132,45 @@ export class FxSystem implements FrameSystem {
           spread: 0.2,
         });
       }),
+      bus.on("fallStarted", ({ entity }) => {
+        // Ring-outs had no effect at the edge; a puff and ripple sell the fall.
+        const t = session.world.get(entity, "transform");
+        if (!t) return;
+        const color = colorOf(entity);
+        const p = new BABYLON.Vector3(t.pos.x, 0.2, t.pos.z);
+        this.burst(p, {
+          count: 28,
+          color,
+          power: [1.5, 4],
+          size: [0.12, 0.3],
+          life: [0.3, 0.7],
+          gravity: -14,
+          spread: 0.3,
+        });
+        this.shockwave(p, color, 3);
+      }),
+      bus.on("matchEnded", ({ winner }) => {
+        if (winner === null) return;
+        const t = session.world.get(winner, "transform");
+        if (!t) return;
+        const p = new BABYLON.Vector3(t.pos.x, 1.2, t.pos.z);
+        const colors = [
+          colorOf(winner),
+          new BABYLON.Color3(1, 0.85, 0.3),
+          new BABYLON.Color3(1, 1, 1),
+        ];
+        for (const color of colors)
+          this.burst(p, {
+            count: 60,
+            color,
+            power: [4, 10],
+            size: [0.1, 0.28],
+            life: [1, 2],
+            gravity: -5,
+            spread: 0.5,
+          });
+        this.shockwave(p, colorOf(winner), 8);
+      }),
       bus.on("eliminated", ({ victim, cause, pos }) => {
         if (cause === "ringout") return;
         const color = colorOf(victim);

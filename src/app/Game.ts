@@ -14,6 +14,39 @@ import { MatchViews } from "./MatchViews";
 
 const BALL_COUNT_KEY = "bbr.ballCount";
 const MAX_FRAME = 0.1;
+/** Real seconds the action freezes on a knockout / a heavy hit. */
+const HIT_STOP_KO = 0.09;
+const HIT_STOP_HEAVY = 0.045;
+const HEAVY_IMPACT = 13;
+/** Keys that should fire once per press, not on key repeat. */
+const NO_REPEAT = new Set([" ", "c", "n", "r", "m", "h"]);
+
+/** Reads a shared `?seed=` from the page address, if any. */
+function seedFromUrl(): number | null {
+  return attempt(
+    "Game.seedFromUrl",
+    () => {
+      const raw = new URLSearchParams(window.location.search).get("seed");
+      if (raw === null || !/^\d+$/.test(raw.trim())) return null;
+      const seed = Number(raw);
+      return Number.isSafeInteger(seed) ? seed : null;
+    },
+    null,
+  );
+}
+
+/** Keeps the address bar on the current seed so it can be shared. */
+function writeSeedToUrl(seed: number): void {
+  attempt(
+    "Game.writeSeedToUrl",
+    () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("seed", String(seed));
+      window.history.replaceState(null, "", url);
+    },
+    undefined,
+  );
+}
 
 /**
  * Top-level orchestrator: owns the engine, persistent presentation, and the
@@ -30,6 +63,7 @@ export class Game implements GameActions {
   private speed = 1;
   private paused = false;
   private slowMo = 0;
+  private hitStop = 0;
   private autoRestartIn = -1;
   private ballCount: number;
 
@@ -61,7 +95,7 @@ export class Game implements GameActions {
     };
 
     this.installInput();
-    this.startMatch(Random.randomSeed());
+    this.startMatch(seedFromUrl() ?? Random.randomSeed());
 
     window.addEventListener("resize", () => this.engine.resize());
     this.engine.runRenderLoop(this.frame);
@@ -79,10 +113,16 @@ export class Game implements GameActions {
     this.audio.attach(this.session);
     this.ui.bind(this.session);
     this.slowMo = 0;
+    this.hitStop = 0;
     this.autoRestartIn = -1;
+    writeSeedToUrl(seed);
 
-    this.session.bus.on("eliminated", () => {
+    this.session.bus.on("eliminated", ({ cause }) => {
       if (this.session.match.aliveCount <= 1) this.slowMo = 1.6;
+      else if (cause === "knockout") this.freeze(HIT_STOP_KO);
+    });
+    this.session.bus.on("impact", ({ strength }) => {
+      if (strength >= HEAVY_IMPACT) this.freeze(HIT_STOP_HEAVY);
     });
     this.session.bus.on(
       "matchEnded",
@@ -95,7 +135,10 @@ export class Game implements GameActions {
   private frame(): void {
     const realDt = Math.min(MAX_FRAME, this.engine.getDeltaTime() / 1000);
     let simDt = this.paused ? 0 : realDt * this.speed;
-    if (this.slowMo > 0) {
+    if (this.hitStop > 0) {
+      this.hitStop -= realDt;
+      simDt *= 0.05;
+    } else if (this.slowMo > 0) {
       this.slowMo -= realDt;
       simDt *= 0.3;
     }
@@ -139,6 +182,11 @@ export class Game implements GameActions {
 
     window.addEventListener("keydown", (e) => {
       if (e.target instanceof HTMLInputElement) return;
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (e.repeat && NO_REPEAT.has(key)) {
+        e.preventDefault();
+        return;
+      }
       const handlers: Record<string, () => void> = {
         " ": () => this.ui.controls.setPaused(this.togglePause()),
         "1": () => this.setSpeedFromKey(1),
@@ -151,13 +199,18 @@ export class Game implements GameActions {
         h: () => this.ui.toggleHidden(),
         Escape: () => this.follow(null),
       };
-      const handler =
-        handlers[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      const handler = handlers[key];
       if (handler) {
         e.preventDefault();
         handler();
       }
     });
+  }
+
+  /** Brief hit-stop for impact feel; presentation only, never changes results. */
+  private freeze(seconds: number): void {
+    if (this.speed > 2) seconds *= 0.5;
+    this.hitStop = Math.max(this.hitStop, seconds);
   }
 
   private setSpeedFromKey(speed: number): void {

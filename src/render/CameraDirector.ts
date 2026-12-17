@@ -27,6 +27,8 @@ export class CameraDirector {
   private readonly hotspots: Hotspot[] = [];
   private readonly baseTarget = BABYLON.Vector3.Zero();
   private trauma = 0;
+  /** Short zoom-in kick on knockouts, 0..1. */
+  private punch = 0;
   private zoom = 1;
   private lastUserInput = -Infinity;
   private time = 0;
@@ -52,6 +54,8 @@ export class CameraDirector {
     this.detach();
     this.session = session;
     this.hotspots.length = 0;
+    this.trauma = 0;
+    this.punch = 0;
     this.setFollow(null);
     const { bus } = session;
     this.unsubscribers.push(
@@ -65,6 +69,7 @@ export class CameraDirector {
       }),
       bus.on("eliminated", ({ victim, killer, pos }) => {
         this.trauma = Math.min(1, this.trauma + 0.45);
+        this.punch = Math.min(1, this.punch + 0.6);
         this.hotspots.push({ x: pos.x, z: pos.z, weight: 4 });
         if (this.followed === victim) {
           const next =
@@ -178,19 +183,31 @@ export class CameraDirector {
 
     const k = 1 - Math.exp(-dt * 2.5);
     BABYLON.Vector3.LerpToRef(this.baseTarget, target, k, this.baseTarget);
+    this.punch = Math.max(0, this.punch - dt * 2.2);
     camera.radius = lerpNum(
       camera.radius,
-      radius * this.zoom,
-      1 - Math.exp(-dt * 1.8),
+      radius * this.zoom * (1 - this.punch * 0.12),
+      1 - Math.exp(-dt * (1.8 + this.punch * 4)),
     );
     if (this.time - this.lastUserInput > 4) camera.alpha += dt * orbitSpeed;
 
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
-    const shake = this.trauma * this.trauma * 0.9;
+    // Smooth layered-sine shake: reads as a rumble instead of per-frame jitter.
+    const shake = this.trauma * this.trauma * 0.55;
+    const t = this.time * 31;
     camera.target.set(
-      this.baseTarget.x + (Math.random() - 0.5) * shake,
-      this.baseTarget.y + (Math.random() - 0.5) * shake,
-      this.baseTarget.z + (Math.random() - 0.5) * shake,
+      this.baseTarget.x + wobble(t, 0) * shake,
+      this.baseTarget.y + wobble(t, 1.7) * shake * 0.6,
+      this.baseTarget.z + wobble(t, 3.1) * shake,
     );
   }
+}
+
+/** Cheap smooth noise in -1..1 from layered sines. */
+function wobble(t: number, phase: number): number {
+  return (
+    Math.sin(t + phase) * 0.5 +
+    Math.sin(t * 2.3 + phase * 1.9) * 0.3 +
+    Math.sin(t * 4.7 + phase * 3.3) * 0.2
+  );
 }

@@ -599,9 +599,20 @@ body {
 }
 
 .control-seed {
+  font-family: var(--font);
   font-size: 11px;
   color: var(--muted);
   margin-left: 4px;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.control-seed:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .help {

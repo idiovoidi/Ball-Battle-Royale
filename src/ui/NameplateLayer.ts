@@ -24,6 +24,11 @@ interface Floater {
   drift: number;
 }
 
+/** Combat text on screen at once; the oldest goes first past this. */
+const MAX_FLOATERS = 22;
+/** Past this many, small hit numbers are skipped so big moments stay readable. */
+const BUSY_FLOATERS = 12;
+
 const TAG_LABELS: Partial<Record<StrikeTag, string>> = {
   backstab: "BACKSTAB",
   blocked: "BLOCKED",
@@ -135,6 +140,9 @@ export class NameplateLayer implements MatchView {
     height: number,
     scale = 1,
   ): void {
+    if (cls === "dmg" && this.floaters.length >= BUSY_FLOATERS) return;
+    while (this.floaters.length >= MAX_FLOATERS)
+      this.floaters.shift()!.node.remove();
     const node = el("div", `floater ${cls}`, this.root, text);
     node.style.setProperty("--s", String(scale));
     this.floaters.push({

@@ -11,6 +11,7 @@ export class ControlsView {
   private readonly camera: HTMLButtonElement;
   private readonly mute: HTMLButtonElement;
   private readonly seed: HTMLElement;
+  private seedValue = 0;
   private readonly countLabel: HTMLElement;
 
   constructor(
@@ -59,7 +60,13 @@ export class ControlsView {
     this.mute = this.button("🔊", "Mute (M)", () =>
       this.setMuted(actions.toggleMute()),
     );
-    this.seed = el("span", "control-seed", this.root);
+    this.seed = el("button", "control-seed", this.root);
+    this.seed.title = "Copy a link to this match";
+    this.seed.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.copyLink();
+      this.seed.blur();
+    });
 
     this.setSpeed(1);
     this.setMuted(initial.muted);
@@ -109,6 +116,23 @@ export class ControlsView {
   }
 
   setSeed(seed: number): void {
-    this.seed.textContent = `seed ${seed}`;
+    this.seedValue = seed;
+    this.seed.textContent = `seed ${seed} 🔗`;
+  }
+
+  private copyLink(): void {
+    const seed = this.seedValue;
+    const done = (text: string) => {
+      this.seed.textContent = text;
+      window.setTimeout(() => {
+        if (this.seedValue === seed) this.setSeed(seed);
+      }, 1400);
+    };
+    const url = window.location.href;
+    if (!navigator.clipboard) return done("copy failed");
+    navigator.clipboard.writeText(url).then(
+      () => done("link copied ✓"),
+      () => done("copy failed"),
+    );
   }
 }
