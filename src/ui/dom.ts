@@ -1,4 +1,5 @@
 import type { MatchSession } from "../app/MatchSession";
+import type { FeelingReader } from "../feelings/Feeling";
 import type { ModeId } from "../config/Modes";
 import type { Entity } from "../core/World";
 
@@ -50,7 +51,7 @@ export class Subscriptions {
 
 /** A UI element that rebinds to each new match. */
 export interface MatchView {
-  bind(session: MatchSession): void;
+  bind(session: MatchSession, feelings: FeelingReader): void;
   update(dt: number): void;
 }
 

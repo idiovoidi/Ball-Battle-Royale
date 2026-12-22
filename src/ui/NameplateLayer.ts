@@ -1,6 +1,7 @@
 import type { MatchSession } from "../app/MatchSession";
 import type { StrikeTag } from "../components";
 import type { Entity } from "../core/World";
+import type { FeelingReader } from "../feelings/Feeling";
 import type { Projector } from "../render/Projector";
 import { el, setText, Subscriptions, type MatchView } from "./dom";
 
@@ -43,6 +44,7 @@ export class NameplateLayer implements MatchView {
   private readonly floaters: Floater[] = [];
   private readonly subs = new Subscriptions();
   private session: MatchSession | null = null;
+  private feelings: FeelingReader | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -51,7 +53,8 @@ export class NameplateLayer implements MatchView {
     this.root = el("div", "nameplates", parent);
   }
 
-  bind(session: MatchSession): void {
+  bind(session: MatchSession, feelings: FeelingReader): void {
+    this.feelings = feelings;
     this.subs.clear();
     this.plates.forEach((p) => p.root.remove());
     this.plates.clear();
@@ -212,7 +215,10 @@ export class NameplateLayer implements MatchView {
       if (stamina)
         plate.stamina.style.width = `${(stamina.value / stamina.max) * 100}%`;
       if (brain) {
-        setText(plate.intent, brain.intent.icon);
+        // A feeling takes over the plan icon while it lasts, and pops.
+        const emote = this.feelings?.of(e)?.emote ?? null;
+        setText(plate.intent, emote ?? brain.intent.icon);
+        plate.intent.classList.toggle("emote", emote !== null);
         plate.intent.title = brain.intent.text;
       }
     }

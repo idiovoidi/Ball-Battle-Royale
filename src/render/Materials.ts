@@ -6,6 +6,11 @@ export const toColor3 = (c: Rgb | [number, number, number]): BABYLON.Color3 =>
     ? new BABYLON.Color3(c[0], c[1], c[2])
     : new BABYLON.Color3(c.r, c.g, c.b);
 
+/** Lit from within a little for contrast, but left out of the glow layer. */
+const matte = (m: BABYLON.StandardMaterial): void => {
+  m.metadata = { noGlow: true };
+};
+
 /** Shared, lazily created materials so hundreds of meshes reuse a handful of materials. */
 export class MaterialLibrary {
   private readonly cache = new Map<string, BABYLON.StandardMaterial>();
@@ -27,6 +32,7 @@ export class MaterialLibrary {
 
   get eyeWhite() {
     return this.get("eyeWhite", (m) => {
+      matte(m);
       m.diffuseColor = new BABYLON.Color3(1, 1, 1);
       m.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35);
       m.specularColor = new BABYLON.Color3(0.6, 0.6, 0.6);
@@ -45,6 +51,33 @@ export class MaterialLibrary {
   get ink() {
     return this.get("ink", (m) => {
       m.diffuseColor = new BABYLON.Color3(0.06, 0.04, 0.08);
+      m.specularColor = BABYLON.Color3.Black();
+    });
+  }
+
+  /** Catchlight in the eyes. */
+  get glint() {
+    return this.get("glint", (m) => {
+      matte(m);
+      m.disableLighting = true;
+      m.emissiveColor = new BABYLON.Color3(1, 1, 1);
+    });
+  }
+
+  /** White; each eyelid is tinted with its ball's color. */
+  get lid() {
+    return this.get("lid", (m) => {
+      matte(m);
+      m.emissiveColor = new BABYLON.Color3(0.22, 0.22, 0.22);
+      m.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+    });
+  }
+
+  /** White; mouths carry their colors in the mesh. */
+  get mouth() {
+    return this.get("mouth", (m) => {
+      matte(m);
+      m.emissiveColor = new BABYLON.Color3(0.3, 0.3, 0.3);
       m.specularColor = BABYLON.Color3.Black();
     });
   }

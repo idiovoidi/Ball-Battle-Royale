@@ -2,6 +2,7 @@ import * as BABYLON from "../babylon";
 import type { MatchSession } from "../../app/MatchSession";
 import type { FrameSystem } from "../../core/System";
 import type { Entity } from "../../core/World";
+import type { FeelingReader, Gaze } from "../../feelings/Feeling";
 import { guarded } from "../../utils/Decorators";
 import type { Environment } from "../Environment";
 import { BallView, type BallSnapshot } from "./BallView";
@@ -16,22 +17,39 @@ export class BallViewSystem implements FrameSystem {
   constructor(
     private readonly env: Environment,
     private readonly session: MatchSession,
+    private readonly feelings: FeelingReader,
   ) {
     const { world, bus } = session;
-    for (const e of world.query("identity", "transform", "body")) {
+    for (const e of world.query(
+      "identity",
+      "transform",
+      "body",
+      "personality",
+    )) {
       this.views.set(
         e,
-        new BallView(env, e, world.require(e, "identity").color),
+        new BallView(
+          env,
+          e,
+          world.require(e, "identity").color,
+          world.require(e, "personality").archetype,
+        ),
       );
     }
     this.crown = this.createCrown();
 
     this.unsubscribers.push(
-      bus.on("impact", ({ a, b, attacker, strength }) => {
+      bus.on("impact", ({ a, b, attacker, strength, point }) => {
         const k = Math.min(1, strength / 12);
         for (const e of [a, b]) {
           const view = this.views.get(e);
-          view?.bump(0.4 + k * 2.6);
+          view?.bump(0.2 + k * 1.2);
+          const pos = world.get(e, "transform")?.pos;
+          if (pos)
+            view?.hit(
+              Math.atan2(point.z - pos.z, point.x - pos.x),
+              1.5 + k * 6.5,
+            );
           view?.hitFlash(e === attacker ? k * 0.4 : k * 0.9);
         }
       }),
@@ -99,6 +117,23 @@ export class BallViewSystem implements FrameSystem {
     return typeof entity === "number" && this.views.has(entity) ? entity : null;
   }
 
+  private resolveGaze(gaze: Gaze | null): BallSnapshot["lookAt"] {
+    if (!gaze) return null;
+    switch (gaze.at) {
+      case "viewer":
+        return this.env.camera.position;
+      case "point":
+        return gaze;
+      case "ball": {
+        const t = this.session.world.get(gaze.ball, "transform");
+        const body = this.session.world.get(gaze.ball, "body");
+        return t && body
+          ? { x: t.pos.x, y: t.y + body.radius * 1.2, z: t.pos.z }
+          : null;
+      }
+    }
+  }
+
   @guarded()
   update(dt: number): void {
     this.time += dt;
@@ -113,10 +148,7 @@ export class BallViewSystem implements FrameSystem {
       const abilities = world.get(e, "abilities");
       const status = world.get(e, "status");
       const health = world.get(e, "health");
-      const brain = world.get(e, "brain");
-      const target = brain?.target ?? brain?.threat ?? null;
-      const targetPos =
-        target !== null ? world.get(target, "transform")?.pos : undefined;
+      const feeling = this.feelings.of(e);
       const dash = abilities?.dash;
 
       const snapshot: BallSnapshot = {
@@ -140,9 +172,12 @@ export class BallViewSystem implements FrameSystem {
         hasted: (status?.haste ?? 0) > 0,
         raging: status?.rage ?? false,
         hpRatio: health ? health.hp / health.max : 1,
-        emotion: brain?.emotion ?? "focused",
+        mood: feeling?.mood ?? "focused",
+        gesture: feeling?.gesture ?? null,
         falling: world.has(e, "falling"),
-        lookAt: targetPos ? { x: targetPos.x, z: targetPos.z } : null,
+        lookAt: this.resolveGaze(feeling?.gaze ?? null),
+        turnHead: feeling?.turn ?? false,
+        viewer: this.env.camera.position,
       };
       view.sync(snapshot, dt);
     }
@@ -152,9 +187,15 @@ export class BallViewSystem implements FrameSystem {
       if (this.crown.parent !== leaderView.root)
         this.crown.parent = leaderView.root;
       this.crown.setEnabled(true);
-      this.crown.position.set(0, 0.56 + Math.sin(this.time * 3) * 0.03, 0);
-      this.crown.rotation.y += dt * 0.8;
-      this.crown.rotation.z = 0.15;
+      // Worn on the back of the head, clear of the face.
+      const h = leaderView.heading;
+      const bob = Math.sin(this.time * 3) * 0.02;
+      this.crown.position.set(
+        Math.cos(h) * -0.17,
+        0.53 + bob,
+        Math.sin(h) * -0.17,
+      );
+      this.crown.rotation.set(-0.34, Math.PI / 2 - h, 0.08);
     } else {
       this.crown.setEnabled(false);
     }

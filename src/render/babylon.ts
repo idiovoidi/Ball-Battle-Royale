@@ -11,6 +11,7 @@
 // Side effects: register the scene components and mesh extensions we use.
 import "@babylonjs/core/Culling/ray"; // scene.pick
 import "@babylonjs/core/Meshes/thinInstanceMesh"; // mesh.thinInstanceAdd
+import "@babylonjs/core/Meshes/instancedMesh"; // mesh.createInstance
 import "@babylonjs/core/Particles/particleSystemComponent"; // particle rendering
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent"; // shadows
 import "@babylonjs/core/Layers/effectLayerSceneComponent"; // glow layer
@@ -32,6 +33,8 @@ export { Camera } from "@babylonjs/core/Cameras/camera";
 export { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 export type { ArcRotateCameraPointersInput } from "@babylonjs/core/Cameras/Inputs/arcRotateCameraPointersInput";
 export { Mesh } from "@babylonjs/core/Meshes/mesh";
+export { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
+export type { Node } from "@babylonjs/core/node";
 export { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 export { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 export { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
