@@ -1,5 +1,6 @@
 import * as BABYLON from "../render/babylon";
 import { AudioSystem } from "../audio/AudioSystem";
+import { HEAVY_IMPACT } from "../config/Feel";
 import { GameConfig } from "../config/GameConfig";
 import {
   DEFAULT_MODE,
@@ -24,7 +25,6 @@ const MAX_FRAME = 0.1;
 /** Real seconds the action freezes on a knockout / a heavy hit. */
 const HIT_STOP_KO = 0.09;
 const HIT_STOP_HEAVY = 0.045;
-const HEAVY_IMPACT = 13;
 /** Keys that should fire once per press, not on key repeat. */
 const NO_REPEAT = new Set([" ", "c", "n", "r", "m", "h", "g"]);
 
@@ -177,6 +177,7 @@ export class Game implements GameActions {
     }
 
     this.session.advance(simDt);
+    this.audio.update();
     this.views.update(simDt);
     this.env.update(realDt);
     this.camera.update(realDt);
