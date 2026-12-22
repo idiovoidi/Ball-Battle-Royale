@@ -1,6 +1,7 @@
 import type { MatchSession } from "../app/MatchSession";
 import { ARCHETYPES, TRAIT_KEYS } from "../config/Archetypes";
 import type { Entity } from "../core/World";
+import type { FeelingReader } from "../feelings/Feeling";
 import { el, setText, type GameActions, type MatchView } from "./dom";
 
 /** Detail card for the followed ball: personality, current plan, status. */
@@ -14,6 +15,7 @@ export class FocusCard implements MatchView {
   private readonly traits: HTMLElement;
   private readonly traitFills = new Map<string, HTMLElement>();
   private session: MatchSession | null = null;
+  private feelings: FeelingReader | null = null;
   private entity: Entity | null = null;
 
   constructor(parent: HTMLElement, actions: GameActions) {
@@ -53,8 +55,9 @@ export class FocusCard implements MatchView {
     }
   }
 
-  bind(session: MatchSession): void {
+  bind(session: MatchSession, feelings: FeelingReader): void {
     this.session = session;
+    this.feelings = feelings;
     this.setEntity(null);
   }
 
@@ -82,7 +85,13 @@ export class FocusCard implements MatchView {
     const { world, roster } = session;
     const e = this.entity;
 
-    setText(this.intent, `${entry.intent.icon} ${entry.intent.text}`);
+    const feeling = this.feelings?.of(e);
+    setText(
+      this.intent,
+      feeling?.thought
+        ? `${feeling.emote ?? "💭"} ${feeling.thought}`
+        : `${entry.intent.icon} ${entry.intent.text}`,
+    );
     setText(
       this.stats,
       entry.alive

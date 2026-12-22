@@ -16,6 +16,7 @@ https://github.com/idiovoidi/Ball-Battle-Royale/raw/main/docs/gameplay.mp4
 
 - Last ball standing wins; the outer ring falls away over time, so balls get ring-outs
 - Per-ball personality traits (aggression, caution, cunning, greed, ...) that drive AI behaviour
+- Balls with an inner life: rivalries, grudges, fear of bullies, gloating, mourning teammates, embarrassment after a missed dash. Tap or click one and it reacts to you. This is for show only and never changes a match's result
 - Live standings, kill feed, and a stat panel for any ball you click
 - Director, overview and follow cameras; adjustable speed, ball count, seeds and replays
 - Procedural audio and visual effects

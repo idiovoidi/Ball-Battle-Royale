@@ -1,6 +1,7 @@
 import type { ModeId } from "../config/Modes";
 import type { MatchSession } from "../app/MatchSession";
 import type { Entity } from "../core/World";
+import type { FeelingReader } from "../feelings/Feeling";
 import type { Projector } from "../render/Projector";
 import { BannerView } from "./BannerView";
 import { ControlsView, type Panel } from "./ControlsView";
@@ -58,8 +59,8 @@ export class UiLayer {
     ];
   }
 
-  bind(session: MatchSession): void {
-    this.views.forEach((v) => v.bind(session));
+  bind(session: MatchSession, feelings: FeelingReader): void {
+    this.views.forEach((v) => v.bind(session, feelings));
     this.controls.setSeed(session.match.seed);
     this.controls.setMode(session.mode);
   }

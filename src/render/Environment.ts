@@ -1,4 +1,5 @@
 import * as BABYLON from "./babylon";
+import { FaceParts } from "./ball/FaceParts";
 import { MaterialLibrary } from "./Materials";
 import { gradientSkyTexture, TextureLibrary } from "./Textures";
 
@@ -20,6 +21,7 @@ export class Environment {
   readonly glow: BABYLON.GlowLayer;
   readonly materials: MaterialLibrary;
   readonly textures: TextureLibrary;
+  readonly faces: FaceParts;
   private readonly rocks: FloatingRock[] = [];
   private time = 0;
 
@@ -39,6 +41,7 @@ export class Environment {
 
     this.materials = new MaterialLibrary(scene);
     this.textures = new TextureLibrary(scene);
+    this.faces = new FaceParts(scene, this.materials);
 
     this.camera = this.createCamera();
     this.shadows = this.createLights();
@@ -48,6 +51,13 @@ export class Environment {
       blurKernelSize: lite ? 24 : 48,
     });
     this.glow.intensity = 0.7;
+    // Faces are bright so they read from afar; glowing would wash them out.
+    this.glow.customEmissiveColorSelector = (_mesh, _part, material, out) => {
+      const { emissiveColor: c, metadata } =
+        material as BABYLON.StandardMaterial;
+      if (!c || metadata?.noGlow) out.set(0, 0, 0, material.alpha);
+      else out.set(c.r, c.g, c.b, material.alpha);
+    };
 
     this.createSky();
     this.createStars();

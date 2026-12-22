@@ -1,9 +1,13 @@
 import * as BABYLON from "../babylon";
-import type { DashPhase, Emotion, Rgb } from "../../components";
+import type { DashPhase, Rgb } from "../../components";
+import type { ArchetypeId } from "../../config/Archetypes";
+import { angleDiff } from "../../core/Vec2";
 import type { Entity } from "../../core/World";
+import type { Gesture, Mood } from "../../feelings/Feeling";
 import type { Environment } from "../Environment";
 import { toColor3 } from "../Materials";
 import { FaceRig } from "./FaceRig";
+import { headAngle, playGesture, REST, type BodyPose } from "./Acting";
 
 /** Per-frame state the view needs, read from components by BallViewSystem. */
 export interface BallSnapshot {
@@ -24,12 +28,20 @@ export interface BallSnapshot {
   hasted: boolean;
   raging: boolean;
   hpRatio: number;
-  emotion: Emotion;
+  mood: Mood;
+  gesture: Gesture | null;
   falling: boolean;
-  lookAt: { x: number; z: number } | null;
+  /** World position the eyes are on, if any. */
+  lookAt: { x: number; y: number; z: number } | null;
+  /** Turn the head toward `lookAt` instead of the way the ball faces. */
+  turnHead: boolean;
+  /** Where the viewer is; faces turn partly toward them to stay readable. */
+  viewer: { x: number; y: number; z: number };
 }
 
 const TELEGRAPH_LENGTH = 4.2;
+/** Longest step the body's springs take at once, in seconds. */
+const STEP = 0.02;
 
 function fibonacciSphere(count: number): BABYLON.Vector3[] {
   const points: BABYLON.Vector3[] = [];
@@ -50,13 +62,15 @@ function fibonacciSphere(count: number): BABYLON.Vector3[] {
 
 /**
  * Visual representation of one ball. Hierarchy:
- * root (position, uniform scale = diameter) -> squash -> yaw -> body + face.
+ * root (position, uniform scale = diameter) -> squash (turned so its X axis
+ * points along the last hit) -> yaw (the way it moves) -> body and head.
  */
 export class BallView {
   readonly root: BABYLON.TransformNode;
   readonly body: BABYLON.Mesh;
   private readonly squash: BABYLON.TransformNode;
   private readonly yaw: BABYLON.TransformNode;
+  private readonly head: BABYLON.TransformNode;
   private readonly face: FaceRig;
   private readonly bodyMat: BABYLON.StandardMaterial;
   private readonly baseColor: BABYLON.Color3;
@@ -73,15 +87,28 @@ export class BallView {
 
   private squashAmount = 0;
   private squashVel = 0;
+  /** Dent from the last hit: how deep, and which way it came from. */
+  private dent = 0;
+  private dentVel = 0;
+  private dentAngle = 0;
   private flash = 0;
+  private headYaw: number | null = null;
+  private headVel = 0;
+  private headPitch = 0;
+  private headRoll = 0;
+  private gesture: Gesture | null = null;
+  private gestureT = 0;
+  private gestureWeight = 0;
+  private readonly pose: BodyPose = { ...REST };
   private time = Math.random() * 10;
 
   constructor(
     private readonly env: Environment,
     readonly entity: Entity,
     color: Rgb,
+    archetype: ArchetypeId,
   ) {
-    const { scene, materials } = env;
+    const { scene } = env;
     this.baseColor = toColor3(color);
     this.baseEmissive = this.baseColor.scale(0.12);
 
@@ -116,7 +143,9 @@ export class BallView {
     this.body.material = this.bodyMat;
     env.addShadowCaster(this.body);
 
-    this.face = new FaceRig(scene, this.yaw, materials);
+    this.head = new BABYLON.TransformNode("head", scene);
+    this.head.parent = this.yaw;
+    this.face = new FaceRig(env.faces, this.head, archetype, color);
 
     this.telegraph = new BABYLON.TransformNode("telegraph", scene);
     this.telegraphMat = new BABYLON.StandardMaterial(
@@ -185,6 +214,17 @@ export class BallView {
     this.squashVel += amount;
   }
 
+  /** World direction the face points in. */
+  get heading(): number {
+    return this.headYaw ?? 0;
+  }
+
+  /** Dents the ball on the side facing `angle` (world direction). */
+  hit(angle: number, amount: number): void {
+    this.dentAngle = angle;
+    this.dentVel += amount;
+  }
+
   hitFlash(intensity: number): void {
     this.flash = Math.max(this.flash, Math.min(1, intensity));
   }
@@ -192,39 +232,39 @@ export class BallView {
   sync(s: BallSnapshot, dt: number): void {
     this.time += dt;
 
-    // Spring-damped squash & stretch.
-    const accel = -220 * this.squashAmount - 16 * this.squashVel;
-    this.squashVel += accel * dt;
-    this.squashAmount = Math.max(
-      -0.2,
-      Math.min(0.35, this.squashAmount + this.squashVel * dt),
-    );
+    this.settle(dt);
+    const pose = this.act(s, dt);
+
     let sy =
-      1 - this.squashAmount + Math.max(-0.08, Math.min(0.08, s.vy * 0.015));
+      1 -
+      this.squashAmount +
+      pose.stretch +
+      Math.max(-0.08, Math.min(0.08, s.vy * 0.015));
     if (s.dashPhase === "windup") sy -= 0.2 * s.windupProgress;
     if (s.bracing) sy -= 0.12;
-    sy = Math.max(0.6, Math.min(1.15, sy));
+    sy += this.breath(s);
+    sy = Math.max(0.6, Math.min(1.18, sy));
     const sxz = 1 / Math.sqrt(Math.max(0.4, sy));
-    this.squash.scaling.set(sxz, sy, sxz);
+    const across = 1 / Math.sqrt(1 - this.dent);
+    this.squash.rotation.y = -this.dentAngle;
+    this.squash.scaling.set(sxz * (1 - this.dent), sy * across, sxz * across);
     const dashing = s.dashPhase === "active";
-    this.yaw.scaling.set(dashing ? 0.85 : 1, 1, dashing ? 1.25 : 1);
+    const rush = Math.min(1, s.speed / 9) * 0.07;
+    this.yaw.scaling.set(
+      dashing ? 0.85 : 1 - rush * 0.5,
+      1,
+      dashing ? 1.25 : 1 + rush,
+    );
 
     const diameter = s.radius * 2;
-    this.root.scaling.setAll(diameter);
-    this.root.position.set(s.x, s.height + s.radius * sy, s.z);
-    this.yaw.rotation.y = Math.PI / 2 - s.facing;
-
-    // Pupils track the current target in the face's local frame.
-    let lookX = 0;
-    let lookY = s.falling ? -1 : s.vy > 3 ? 0.5 : 0;
-    if (s.lookAt) {
-      const dx = s.lookAt.x - s.x;
-      const dz = s.lookAt.z - s.z;
-      const len = Math.hypot(dx, dz) || 1;
-      lookX = (dx / len) * Math.sin(s.facing) - (dz / len) * Math.cos(s.facing);
-      lookY = Math.max(lookY, -0.2);
-    }
-    this.face.update(dt, s.falling ? "scared" : s.emotion, lookX, lookY);
+    this.root.scaling.setAll(diameter * pose.scale);
+    this.root.position.set(
+      s.x + pose.x * diameter,
+      s.height + s.radius * sy * across * pose.scale + pose.y * diameter,
+      s.z,
+    );
+    this.yaw.rotation.y = Math.PI / 2 - s.facing + this.dentAngle;
+    this.aimHead(s, pose, dt);
 
     // Emissive: hit flash, low-health pulse, rage glow.
     this.flash = Math.max(0, this.flash - dt * 6);
@@ -255,6 +295,96 @@ export class BallView {
     this.updateTelegraph(s);
     this.updateAccessories(s, dt);
     this.trail.emitRate = dashing ? 320 : s.hasted && s.speed > 2 ? 45 : 0;
+  }
+
+  /** Springs for squash and dent, in steps small enough for slow frames. */
+  private settle(dt: number): void {
+    const steps = Math.max(1, Math.ceil(dt / STEP));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      this.squashVel += (-220 * this.squashAmount - 16 * this.squashVel) * h;
+      this.squashAmount = Math.max(
+        -0.2,
+        Math.min(0.35, this.squashAmount + this.squashVel * h),
+      );
+      this.dentVel += (-260 * this.dent - 15 * this.dentVel) * h;
+      this.dent = Math.max(-0.18, Math.min(0.36, this.dent + this.dentVel * h));
+    }
+  }
+
+  /** Advances the current gesture and fades it in and out. */
+  private act(s: BallSnapshot, dt: number): BodyPose {
+    if (s.gesture !== null && s.gesture !== this.gesture) {
+      this.gesture = s.gesture;
+      this.gestureT = 0;
+    }
+    const on = s.gesture !== null ? 1 : 0;
+    this.gestureWeight += (on - this.gestureWeight) * (1 - Math.exp(-dt * 11));
+    this.gestureT += dt;
+    if (this.gesture !== null && on === 0 && this.gestureWeight < 0.02)
+      this.gesture = null;
+    return playGesture(
+      this.gesture,
+      this.gestureT,
+      this.gestureWeight,
+      this.pose,
+    );
+  }
+
+  /** Slow at rest, panting when badly hurt. */
+  private breath(s: BallSnapshot): number {
+    const tired = s.mood === "weary" || s.hpRatio < 0.3;
+    return Math.sin(this.time * (tired ? 11 : 2.6)) * (tired ? 0.035 : 0.014);
+  }
+
+  /** Turns the head, cheating it toward the viewer, and points the eyes. */
+  private aimHead(s: BallSnapshot, pose: BodyPose, dt: number): void {
+    const wanted =
+      s.turnHead && s.lookAt
+        ? Math.atan2(s.lookAt.z - s.z, s.lookAt.x - s.x)
+        : s.facing;
+    const vx = s.viewer.x - s.x;
+    const vy = s.viewer.y - (s.height + s.radius);
+    const vz = s.viewer.z - s.z;
+    const toViewer = Math.atan2(vz, vx);
+    this.headYaw ??= toViewer;
+    const goal = headAngle(wanted, toViewer, this.headYaw);
+
+    // A slightly springy neck.
+    const steps = Math.max(1, Math.ceil(dt / STEP));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      this.headVel +=
+        (angleDiff(this.headYaw, goal) * 170 - this.headVel * 19) * h;
+      this.headYaw += this.headVel * h;
+    }
+    const k = 1 - Math.exp(-dt * 12);
+    const elevation = Math.atan2(vy, Math.hypot(vx, vz));
+    this.headPitch += (elevation * 0.85 + pose.pitch - this.headPitch) * k;
+    this.headRoll += (pose.roll - this.headRoll) * k;
+    const angle = this.headYaw + pose.yaw;
+    this.head.rotation.set(-this.headPitch, s.facing - angle, this.headRoll);
+
+    let lookX = 0;
+    let lookY = 0;
+    if (s.lookAt) {
+      const dx = s.lookAt.x - s.x;
+      const dy = s.lookAt.y - (s.height + s.radius * 1.2);
+      const dz = s.lookAt.z - s.z;
+      const right = dx * Math.sin(angle) - dz * Math.cos(angle);
+      const ahead = dx * Math.cos(angle) + dz * Math.sin(angle);
+      const sin = Math.sin(this.headPitch);
+      const cos = Math.cos(this.headPitch);
+      const up = dy * cos - ahead * sin;
+      const depth = ahead * cos + dy * sin;
+      // Behind the head: strain toward that side.
+      const reach = Math.hypot(right, up, Math.max(0, depth)) || 1;
+      lookX = right / reach;
+      lookY = up / reach;
+    }
+    // From far off, features grow a little so they still read.
+    const far = Math.min(1, Math.max(0, (Math.hypot(vx, vy, vz) - 14) / 18));
+    this.face.update(dt, s.mood, lookX, lookY, pose.voice, far);
   }
 
   private updateTelegraph(s: BallSnapshot): void {
@@ -300,7 +430,7 @@ export class BallView {
       }
     }
     this.spikes?.setEnabled(s.spiked);
-    if (this.spikes) this.spikes.rotation.y += dt * 1.5;
+    if (this.spikes) this.spikes.rotation.y = this.time * 1.5 + this.dentAngle;
 
     if (s.shielded && !this.shield) {
       this.shield = BABYLON.MeshBuilder.CreateSphere(

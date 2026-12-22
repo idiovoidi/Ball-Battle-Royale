@@ -320,6 +320,20 @@ body {
   font-size: 12px;
 }
 
+.plate-intent.emote {
+  display: inline-block;
+  transform-origin: 50% 100%;
+  scale: 1.7;
+  margin: 0 4px;
+  animation: emote-pop 0.32s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+
+@keyframes emote-pop {
+  from {
+    scale: 0.3;
+  }
+}
+
 .plate-bars {
   display: flex;
   flex-direction: column;

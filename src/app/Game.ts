@@ -134,6 +134,7 @@ export class Game implements GameActions {
       mode: this.mode,
     });
     this.camera.onFollowChanged = (entity) => {
+      if (this.views) this.views.feelings.watched = entity;
       this.ui.setFollowed(entity);
       this.ui.controls.setCamera(this.camera.mode);
     };
@@ -168,7 +169,7 @@ export class Game implements GameActions {
     this.views = new MatchViews(this.env, this.session);
     this.camera.attach(this.session);
     this.audio.attach(this.session);
-    this.ui.bind(this.session);
+    this.ui.bind(this.session, this.views.feelings);
     this.slowMo = 0;
     this.hitStop = 0;
     this.autoRestartIn = -1;
@@ -243,7 +244,10 @@ export class Game implements GameActions {
       const entity =
         this.views.entityFromMesh(pick?.pickedMesh) ??
         (mouse ? null : this.ballNear(e.offsetX, e.offsetY));
-      if (entity !== null) this.follow(entity);
+      if (entity !== null) {
+        this.follow(entity);
+        this.views.feelings.poke(entity);
+      }
     });
 
     window.addEventListener("keydown", (e) => {
