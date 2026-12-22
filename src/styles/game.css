@@ -288,6 +288,8 @@ body {
 .nameplates {
   position: absolute;
   inset: 0;
+  /* Plates sort by depth among themselves, never above the panels. */
+  isolation: isolate;
   overflow: hidden;
 }
 

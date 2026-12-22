@@ -31,18 +31,18 @@ export class AudioSystem {
       () => localStorage.getItem(MUTE_KEY) === "1",
       false,
     );
-    const unlock = () => {
-      this.ensureContext();
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-    };
-    window.addEventListener("pointerdown", unlock);
-    window.addEventListener("keydown", unlock);
+    // Touch browsers only allow sound once the finger lifts, so keep trying
+    // until the context really runs. It can also be suspended again when the
+    // phone switches apps, so the listeners stay.
+    const unlock = () => this.ensureContext();
+    for (const type of ["pointerdown", "pointerup", "click", "keydown"])
+      window.addEventListener(type, unlock);
   }
 
   private ensureContext(): void {
     if (this.ctx) {
-      if (this.ctx.state === "suspended") void this.ctx.resume();
+      if (this.ctx.state === "suspended")
+        this.ctx.resume().catch(() => undefined);
       return;
     }
     attempt(

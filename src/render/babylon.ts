@@ -30,6 +30,7 @@ export { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 export { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 export { Camera } from "@babylonjs/core/Cameras/camera";
 export { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+export type { ArcRotateCameraPointersInput } from "@babylonjs/core/Cameras/Inputs/arcRotateCameraPointersInput";
 export { Mesh } from "@babylonjs/core/Meshes/mesh";
 export { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 export { TransformNode } from "@babylonjs/core/Meshes/transformNode";

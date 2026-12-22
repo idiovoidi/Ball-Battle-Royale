@@ -1,7 +1,7 @@
 import type { MatchSession } from "../app/MatchSession";
 import { ARCHETYPES, TRAIT_KEYS } from "../config/Archetypes";
 import type { Entity } from "../core/World";
-import { el, setText, type MatchView } from "./dom";
+import { el, setText, type GameActions, type MatchView } from "./dom";
 
 /** Detail card for the followed ball: personality, current plan, status. */
 export class FocusCard implements MatchView {
@@ -16,8 +16,15 @@ export class FocusCard implements MatchView {
   private session: MatchSession | null = null;
   private entity: Entity | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, actions: GameActions) {
     this.root = el("div", "focus panel hidden", parent);
+    const close = el("button", "focus-close", this.root, "✕");
+    close.title = "Stop following (Esc)";
+    close.setAttribute("aria-label", "Stop following");
+    close.addEventListener("click", () => {
+      actions.follow(null);
+      close.blur();
+    });
     this.title = el("div", "focus-title", this.root);
     this.archetype = el("div", "focus-archetype", this.root);
     this.intent = el("div", "focus-intent", this.root);

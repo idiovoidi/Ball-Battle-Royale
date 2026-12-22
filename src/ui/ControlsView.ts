@@ -1,15 +1,24 @@
 import { GameConfig } from "../config/GameConfig";
 import { MODES, MODE_IDS, type ModeId } from "../config/Modes";
-import { el, type GameActions } from "./dom";
+import { el, isEmbedded, setText, type GameActions } from "./dom";
 
 const SPEEDS = [1, 2, 4];
 
-/** Bottom-centre control bar for the spectator. */
+/** Overlays that small screens open from the control bar. */
+export type Panel = "menu" | "standings";
+
+/**
+ * Bottom-centre control bar for the spectator. Wide screens show it in one
+ * row; small ones keep the essentials and move the rest into a menu.
+ */
 export class ControlsView {
-  private readonly root: HTMLElement;
+  private root: HTMLElement;
   private readonly pause: HTMLButtonElement;
   private readonly speedButtons: HTMLButtonElement[];
-  private readonly camera: HTMLButtonElement;
+  private readonly cameraIcon: HTMLElement;
+  private readonly cameraLabel: HTMLElement;
+  private readonly hide: HTMLButtonElement;
+  private readonly panelButtons: Record<Panel, HTMLButtonElement>;
   private readonly mute: HTMLButtonElement;
   private readonly seed: HTMLElement;
   private seedValue = 0;
@@ -20,6 +29,7 @@ export class ControlsView {
     parent: HTMLElement,
     actions: GameActions,
     initial: { ballCount: number; muted: boolean; mode: ModeId },
+    onPanel: (panel: Panel | null) => void,
   ) {
     this.root = el("div", "controls panel", parent);
 
@@ -33,9 +43,24 @@ export class ControlsView {
       }),
     );
     this.divider();
-    this.camera = this.button("🎥 Director", "Cycle camera (C)", () =>
+    const camera = this.button("", "Cycle camera (C)", () =>
       this.setCamera(actions.cycleCamera()),
     );
+    this.cameraIcon = el("span", "", camera);
+    this.cameraLabel = el("span", "control-label", camera);
+    this.setCamera("director");
+    this.panelButtons = {
+      standings: this.button("🏆", "Standings", () => onPanel("standings")),
+      menu: this.button("☰", "Menu", () => onPanel("menu")),
+    };
+    for (const button of Object.values(this.panelButtons)) {
+      button.classList.add("control-panel-btn");
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-expanded", "false");
+    }
+
+    const bar = this.root;
+    this.root = el("div", "controls-more", bar);
     this.divider();
 
     const modeLabel = el("label", "control-mode", this.root);
@@ -54,6 +79,7 @@ export class ControlsView {
     this.modeSelect.value = initial.mode;
     this.modeSelect.addEventListener("change", () => {
       actions.setMode(this.modeSelect.value as ModeId);
+      onPanel(null);
       this.modeSelect.blur();
     });
     this.modeSelect.addEventListener("keydown", (e) => e.stopPropagation());
@@ -76,19 +102,39 @@ export class ControlsView {
       actions.setBallCount(Number(slider.value));
     });
 
-    this.button("🔄 New", "New match (N)", () => actions.newMatch());
-    this.button("⏮ Replay", "Replay this seed (R)", () => actions.replay());
+    this.button("🔄 New", "New match (N)", () => {
+      actions.newMatch();
+      onPanel(null);
+    });
+    this.button("⏮ Replay", "Replay this seed (R)", () => {
+      actions.replay();
+      onPanel(null);
+    });
     this.divider();
+    this.hide = this.button("🏷 Hide labels", "Hide UI (H)", () =>
+      this.setLabelsHidden(actions.toggleHidden()),
+    );
+    this.hide.classList.add("control-hide");
     this.mute = this.button("🔊", "Mute (M)", () =>
       this.setMuted(actions.toggleMute()),
     );
     this.seed = el("button", "control-seed", this.root);
-    this.seed.title = "Copy a link to this match";
+    this.seed.title = isEmbedded()
+      ? "Copy this match's seed"
+      : "Copy a link to this match";
     this.seed.addEventListener("click", (e) => {
       e.stopPropagation();
       this.copyLink();
       this.seed.blur();
     });
+
+    el(
+      "div",
+      "control-tips",
+      this.root,
+      "Drag to look around, pinch to zoom, tap a ball to follow it.",
+    );
+    this.root = bar;
 
     this.setSpeed(1);
     this.setMuted(initial.muted);
@@ -125,12 +171,26 @@ export class ControlsView {
   }
 
   setCamera(mode: string): void {
-    const labels: Record<string, string> = {
-      director: "🎥 Director",
-      overview: "🗺 Overview",
-      follow: "🎯 Follow",
+    const labels: Record<string, [icon: string, label: string]> = {
+      director: ["🎥", "Director"],
+      overview: ["🗺", "Overview"],
+      follow: ["🎯", "Follow"],
     };
-    this.camera.textContent = labels[mode] ?? mode;
+    const [icon, label] = labels[mode] ?? ["🎥", mode];
+    setText(this.cameraIcon, icon);
+    setText(this.cameraLabel, ` ${label}`);
+  }
+
+  setPanel(open: Panel | null): void {
+    for (const [panel, button] of Object.entries(this.panelButtons)) {
+      button.classList.toggle("active", panel === open);
+      button.setAttribute("aria-expanded", String(panel === open));
+    }
+  }
+
+  setLabelsHidden(hidden: boolean): void {
+    setText(this.hide, hidden ? "🏷 Show labels" : "🏷 Hide labels");
+    this.hide.classList.toggle("active", hidden);
   }
 
   setMuted(muted: boolean): void {
@@ -143,7 +203,7 @@ export class ControlsView {
 
   setSeed(seed: number): void {
     this.seedValue = seed;
-    this.seed.textContent = `seed ${seed} 🔗`;
+    this.seed.textContent = isEmbedded() ? `seed ${seed}` : `seed ${seed} 🔗`;
   }
 
   private copyLink(): void {
@@ -154,10 +214,11 @@ export class ControlsView {
         if (this.seedValue === seed) this.setSeed(seed);
       }, 1400);
     };
-    const url = window.location.href;
+    const embedded = isEmbedded();
+    const text = embedded ? String(seed) : window.location.href;
     if (!navigator.clipboard) return done("copy failed");
-    navigator.clipboard.writeText(url).then(
-      () => done("link copied ✓"),
+    navigator.clipboard.writeText(text).then(
+      () => done(embedded ? "seed copied ✓" : "link copied ✓"),
       () => done("copy failed"),
     );
   }

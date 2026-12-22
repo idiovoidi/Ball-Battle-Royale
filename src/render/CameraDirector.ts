@@ -3,6 +3,7 @@ import type { MatchSession } from "../app/MatchSession";
 import { clamp, lerpNum } from "../core/Vec2";
 import type { Entity } from "../core/World";
 import type { Environment } from "./Environment";
+import { framingFor } from "./Quality";
 
 export type CameraMode = "director" | "overview" | "follow";
 
@@ -36,10 +37,7 @@ export class CameraDirector {
 
   constructor(private readonly env: Environment) {
     const canvas = env.canvas;
-    canvas.addEventListener(
-      "pointerdown",
-      () => (this.lastUserInput = this.time),
-    );
+    this.installPointers(canvas);
     canvas.addEventListener(
       "wheel",
       (e) => {
@@ -48,6 +46,39 @@ export class CameraDirector {
       },
       { passive: false },
     );
+  }
+
+  /** Dragging holds off the auto-orbit; two fingers pinch the zoom. */
+  private installPointers(canvas: HTMLCanvasElement): void {
+    const down = new Map<number, { x: number; y: number }>();
+    let spread = 0;
+    const measure = (): number => {
+      const [a, b] = [...down.values()];
+      return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      this.lastUserInput = this.time;
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      spread = measure();
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      const point = down.get(e.pointerId);
+      if (!point) return;
+      this.lastUserInput = this.time;
+      point.x = e.clientX;
+      point.y = e.clientY;
+      if (down.size !== 2) return;
+      const next = measure();
+      if (spread > 0 && next > 0)
+        this.zoom = clamp((this.zoom * spread) / next, 0.45, 2);
+      spread = next;
+    });
+    const release = (e: PointerEvent) => {
+      down.delete(e.pointerId);
+      spread = measure();
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
   }
 
   attach(session: MatchSession): void {
@@ -181,12 +212,16 @@ export class CameraDirector {
       }
     }
 
+    const { clientWidth, clientHeight } = this.env.canvas;
+    const framing = framingFor(clientWidth / clientHeight);
+    camera.fov = framing.fov;
+
     const k = 1 - Math.exp(-dt * 2.5);
     BABYLON.Vector3.LerpToRef(this.baseTarget, target, k, this.baseTarget);
     this.punch = Math.max(0, this.punch - dt * 2.2);
     camera.radius = lerpNum(
       camera.radius,
-      radius * this.zoom * (1 - this.punch * 0.12),
+      radius * framing.distance * this.zoom * (1 - this.punch * 0.12),
       1 - Math.exp(-dt * (1.8 + this.punch * 4)),
     );
     if (this.time - this.lastUserInput > 4) camera.alpha += dt * orbitSpeed;

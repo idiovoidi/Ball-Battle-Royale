@@ -13,7 +13,8 @@ import type { Entity } from "../core/World";
 import { CameraDirector } from "../render/CameraDirector";
 import { Environment } from "../render/Environment";
 import { Projector } from "../render/Projector";
-import type { GameActions } from "../ui/dom";
+import { isTouchDevice, ResolutionGovernor } from "../render/Quality";
+import { isEmbedded, type GameActions } from "../ui/dom";
 import { UiLayer } from "../ui/UiLayer";
 import { attempt, bound, guarded } from "../utils/Decorators";
 import { MatchSession } from "./MatchSession";
@@ -25,6 +26,11 @@ const MAX_FRAME = 0.1;
 /** Real seconds the action freezes on a knockout / a heavy hit. */
 const HIT_STOP_KO = 0.09;
 const HIT_STOP_HEAVY = 0.045;
+/** Pixels a press may wander and still count as a click / a tap. */
+const CLICK_SLOP = 6;
+const TAP_SLOP = 14;
+/** A tap this close to a ball (CSS pixels) picks it. */
+const TAP_REACH = 40;
 /** Keys that should fire once per press, not on key repeat. */
 const NO_REPEAT = new Set([" ", "c", "n", "r", "m", "h", "g"]);
 
@@ -53,6 +59,7 @@ function modeFromUrl(): ModeId | null {
 
 /** Keeps the address bar on the current seed and mode so it can be shared. */
 function writeMatchToUrl(seed: number, mode: ModeId): void {
+  if (isEmbedded()) return;
   attempt(
     "Game.writeMatchToUrl",
     () => {
@@ -76,6 +83,9 @@ export class Game implements GameActions {
   private readonly camera: CameraDirector;
   private readonly audio = new AudioSystem();
   private readonly ui: UiLayer;
+  private readonly projector: Projector;
+  /** Set on phones and tablets only. */
+  private readonly resolution: ResolutionGovernor | null;
   private session!: MatchSession;
   private views!: MatchViews;
   private speed = 1;
@@ -93,7 +103,12 @@ export class Game implements GameActions {
       { stencil: true, preserveDrawingBuffer: false },
       true,
     );
-    this.env = new Environment(this.engine, canvas);
+    const touch = isTouchDevice();
+    this.resolution = touch
+      ? new ResolutionGovernor(window.devicePixelRatio || 1)
+      : null;
+    this.applyResolution();
+    this.env = new Environment(this.engine, canvas, touch);
     this.camera = new CameraDirector(this.env);
     this.ballCount = attempt(
       "Game.loadBallCount",
@@ -112,8 +127,8 @@ export class Game implements GameActions {
       ) ??
       DEFAULT_MODE;
 
-    const projector = new Projector(this.env.scene, this.env.camera, canvas);
-    this.ui = new UiLayer(document.body, projector, this, {
+    this.projector = new Projector(this.env.scene, this.env.camera, canvas);
+    this.ui = new UiLayer(document.body, this.projector, this, {
       ballCount: this.ballCount,
       muted: this.audio.muted,
       mode: this.mode,
@@ -127,7 +142,16 @@ export class Game implements GameActions {
     this.startMatch(seedFromUrl() ?? Random.randomSeed());
 
     window.addEventListener("resize", () => this.engine.resize());
+    // Rotating a phone or opening the page in a panel can resize the canvas
+    // without a window resize.
+    if (typeof ResizeObserver !== "undefined")
+      new ResizeObserver(() => this.engine.resize()).observe(canvas);
     this.engine.runRenderLoop(this.frame);
+  }
+
+  private applyResolution(): void {
+    if (this.resolution)
+      this.engine.setHardwareScalingLevel(1 / this.resolution.ratio);
   }
 
   private startMatch(seed: number): void {
@@ -166,7 +190,9 @@ export class Game implements GameActions {
   @bound
   @guarded()
   private frame(): void {
-    const realDt = Math.min(MAX_FRAME, this.engine.getDeltaTime() / 1000);
+    const elapsed = this.engine.getDeltaTime() / 1000;
+    if (this.resolution?.sample(elapsed)) this.applyResolution();
+    const realDt = Math.min(MAX_FRAME, elapsed);
     let simDt = this.paused ? 0 : realDt * this.speed;
     if (this.hitStop > 0) {
       this.hitStop -= realDt;
@@ -193,24 +219,30 @@ export class Game implements GameActions {
   }
 
   private installInput(): void {
-    let downX = 0;
-    let downY = 0;
+    let press: { id: number; x: number; y: number } | null = null;
     this.canvas.addEventListener("pointerdown", (e) => {
-      downX = e.clientX;
-      downY = e.clientY;
+      // A second finger turns the gesture into a pinch, not a tap.
+      press = e.isPrimary
+        ? { id: e.pointerId, x: e.clientX, y: e.clientY }
+        : null;
+      this.ui.closePanels();
     });
+    this.canvas.addEventListener("pointercancel", () => (press = null));
     this.canvas.addEventListener("pointerup", (e) => {
-      if (
-        e.button !== 0 ||
-        Math.hypot(e.clientX - downX, e.clientY - downY) > 6
-      )
-        return;
+      const start = press;
+      press = null;
+      if (!start || start.id !== e.pointerId || e.button !== 0) return;
+      const mouse = e.pointerType === "mouse";
+      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      if (moved > (mouse ? CLICK_SLOP : TAP_SLOP)) return;
       const pick = this.env.scene.pick(
         e.offsetX,
         e.offsetY,
         (m) => m.isPickable,
       );
-      const entity = this.views.entityFromMesh(pick?.pickedMesh);
+      const entity =
+        this.views.entityFromMesh(pick?.pickedMesh) ??
+        (mouse ? null : this.ballNear(e.offsetX, e.offsetY));
       if (entity !== null) this.follow(entity);
     });
 
@@ -230,7 +262,7 @@ export class Game implements GameActions {
         n: () => this.newMatch(),
         r: () => this.replay(),
         m: () => this.ui.controls.setMuted(this.toggleMute()),
-        h: () => this.ui.toggleHidden(),
+        h: () => this.ui.controls.setLabelsHidden(this.toggleHidden()),
         g: () => this.cycleMode(),
         Escape: () => this.follow(null),
       };
@@ -240,6 +272,25 @@ export class Game implements GameActions {
         handler();
       }
     });
+  }
+
+  /** The living ball nearest a tap, if one is within a fingertip of it. */
+  private ballNear(x: number, y: number): Entity | null {
+    const { world } = this.session;
+    let best: Entity | null = null;
+    let bestDistance = TAP_REACH;
+    for (const e of world.query("transform", "body", "identity")) {
+      if (world.has(e, "falling")) continue;
+      const t = world.require(e, "transform");
+      const { radius } = world.require(e, "body");
+      const p = this.projector.project(t.pos.x, t.y + radius, t.pos.z);
+      const distance = Math.hypot(p.x - x, p.y - y);
+      if (p.visible && distance < bestDistance) {
+        best = e;
+        bestDistance = distance;
+      }
+    }
+    return best;
   }
 
   /** Brief hit-stop for impact feel; presentation only, never changes results. */
@@ -300,6 +351,10 @@ export class Game implements GameActions {
 
   toggleMute(): boolean {
     return this.audio.toggleMute();
+  }
+
+  toggleHidden(): boolean {
+    return this.ui.toggleHidden();
   }
 
   follow(entity: Entity | null): void {

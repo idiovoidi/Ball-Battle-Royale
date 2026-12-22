@@ -26,10 +26,12 @@ export class StandingsView implements MatchView {
   constructor(
     parent: HTMLElement,
     private readonly actions: GameActions,
+    onPick: () => void,
   ) {
     this.root = el("div", "standings panel", parent);
     el("div", "panel-title", this.root, "Standings");
     this.list = el("div", "standings-list", this.root);
+    this.list.addEventListener("click", onPick);
   }
 
   setFollowed(entity: Entity | null): void {

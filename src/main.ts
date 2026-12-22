@@ -1,4 +1,5 @@
 import "./styles/game.css";
+import "./styles/phone.css";
 import { Game } from "./app/Game";
 import { GameConfig, validateConfig } from "./config/GameConfig";
 import { FatalError } from "./errors/GameErrors";
