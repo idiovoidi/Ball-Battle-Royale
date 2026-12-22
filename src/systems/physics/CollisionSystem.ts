@@ -17,7 +17,7 @@ import type { AbilityService } from "../combat/AbilityService";
 import type { DamageService } from "../combat/DamageService";
 import { resolveStrike, type Striker } from "../combat/DamageModel";
 import { effectiveMass } from "../combat/Modifiers";
-import { sameTeam } from "../match/Teams";
+import { TEAMMATES, sameTeam } from "../match/Teams";
 
 /**
  * Ball-vs-ball and ball-vs-bumper collisions. Each ball-vs-ball contact is
@@ -98,8 +98,9 @@ export class CollisionSystem implements SimSystem {
     if (closing <= 0) return;
 
     const key = a < b ? `${a}:${b}` : `${b}:${a}`;
-    // Teammates still bounce off each other, but never strike.
-    const onCooldown = this.pairCooldowns.has(key) || sameTeam(world, a, b);
+    // Teammates only nudge each other apart: no strike, no rebound.
+    const teammates = sameTeam(world, a, b);
+    const onCooldown = this.pairCooldowns.has(key) || teammates;
 
     const approachA = Math.max(0, dot(ba.vel, n));
     const approachB = Math.max(0, -dot(bb.vel, n));
@@ -121,7 +122,9 @@ export class CollisionSystem implements SimSystem {
         );
 
     // Elastic impulse.
-    const j = ((1 + config.physics.restitution) * closing) / (invA + invB);
+    const j = teammates
+      ? (TEAMMATES.bumpScale * closing) / (invA + invB)
+      : ((1 + config.physics.restitution) * closing) / (invA + invB);
     ba.vel = addScaled(ba.vel, n, -j * invA);
     bb.vel = addScaled(bb.vel, n, j * invB);
 

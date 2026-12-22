@@ -26,10 +26,12 @@ export class StandingsView implements MatchView {
   constructor(
     parent: HTMLElement,
     private readonly actions: GameActions,
+    onPick: () => void,
   ) {
     this.root = el("div", "standings panel", parent);
     el("div", "panel-title", this.root, "Standings");
     this.list = el("div", "standings-list", this.root);
+    this.list.addEventListener("click", onPick);
   }
 
   setFollowed(entity: Entity | null): void {
@@ -37,6 +39,9 @@ export class StandingsView implements MatchView {
     this.rows.forEach((row, e) =>
       row.node.classList.toggle("followed", e === entity),
     );
+    // The list may scroll once the focus card takes the space below it.
+    if (entity !== null)
+      this.rows.get(entity)?.node.scrollIntoView({ block: "nearest" });
   }
 
   bind(session: MatchSession): void {

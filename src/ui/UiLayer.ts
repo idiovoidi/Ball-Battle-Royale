@@ -3,7 +3,7 @@ import type { MatchSession } from "../app/MatchSession";
 import type { Entity } from "../core/World";
 import type { Projector } from "../render/Projector";
 import { BannerView } from "./BannerView";
-import { ControlsView } from "./ControlsView";
+import { ControlsView, type Panel } from "./ControlsView";
 import { el, type GameActions, type MatchView } from "./dom";
 import { FocusCard } from "./FocusCard";
 import { HudView } from "./HudView";
@@ -31,12 +31,16 @@ export class UiLayer {
     this.root = el("div", "ui", host);
     const nameplates = new NameplateLayer(this.root, projector);
     const hud = new HudView(this.root);
-    this.standings = new StandingsView(this.root, actions);
+    this.standings = new StandingsView(this.root, actions, () =>
+      this.closePanels(),
+    );
     const feed = new KillFeedView(this.root);
-    this.focus = new FocusCard(this.root);
+    this.focus = new FocusCard(this.root, actions);
     this.banner = new BannerView(this.root);
     this.results = new ResultsView(this.root, actions);
-    this.controls = new ControlsView(this.root, actions, initial);
+    this.controls = new ControlsView(this.root, actions, initial, (panel) =>
+      panel ? this.togglePanel(panel) : this.closePanels(),
+    );
     el(
       "div",
       "help",
@@ -60,13 +64,26 @@ export class UiLayer {
     this.controls.setMode(session.mode);
   }
 
+  /** Small screens show the menu and the standings one at a time, on demand. */
+  private togglePanel(panel: Panel): void {
+    const open = this.root.dataset.panel === panel ? null : panel;
+    if (open) this.root.dataset.panel = open;
+    else delete this.root.dataset.panel;
+    this.controls.setPanel(open);
+  }
+
+  closePanels(): void {
+    delete this.root.dataset.panel;
+    this.controls.setPanel(null);
+  }
+
   setFollowed(entity: Entity | null): void {
     this.standings.setFollowed(entity);
     this.focus.setEntity(entity);
   }
 
-  toggleHidden(): void {
-    this.root.classList.toggle("minimal");
+  toggleHidden(): boolean {
+    return this.root.classList.toggle("minimal");
   }
 
   update(dt: number): void {

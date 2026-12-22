@@ -26,6 +26,8 @@ export class Environment {
   constructor(
     readonly engine: BABYLON.Engine,
     readonly canvas: HTMLCanvasElement,
+    /** Cheaper shadows, glow and post-processing for phones. */
+    private readonly lite = false,
   ) {
     const scene = new BABYLON.Scene(engine);
     this.scene = scene;
@@ -41,8 +43,9 @@ export class Environment {
     this.camera = this.createCamera();
     this.shadows = this.createLights();
     this.glow = new BABYLON.GlowLayer("glow", scene, {
-      mainTextureSamples: 2,
-      blurKernelSize: 48,
+      mainTextureSamples: lite ? 1 : 2,
+      mainTextureRatio: lite ? 0.25 : 0.5,
+      blurKernelSize: lite ? 24 : 48,
     });
     this.glow.intensity = 0.7;
 
@@ -73,6 +76,12 @@ export class Environment {
     camera.angularSensibilityX = 1600;
     camera.angularSensibilityY = 1600;
     camera.inputs.removeByType("ArcRotateCameraMouseWheelInput");
+    // Pinch zoom is handled by CameraDirector, which owns the distance.
+    const pointers = camera.inputs.attached
+      .pointers as BABYLON.ArcRotateCameraPointersInput;
+    pointers.pinchZoom = false;
+    pointers.multiTouchPanAndZoom = false;
+    pointers.multiTouchPanning = false;
     camera.attachControl(this.canvas, true);
     return camera;
   }
@@ -109,9 +118,9 @@ export class Environment {
     under.intensity = 0.9;
     under.range = 30;
 
-    const shadows = new BABYLON.ShadowGenerator(2048, sun);
+    const shadows = new BABYLON.ShadowGenerator(this.lite ? 1024 : 2048, sun);
     shadows.useBlurExponentialShadowMap = true;
-    shadows.blurKernel = 24;
+    shadows.blurKernel = this.lite ? 12 : 24;
     shadows.setDarkness(0.35);
     return shadows;
   }
@@ -225,13 +234,13 @@ export class Environment {
       this.scene,
       [this.camera],
     );
-    pipeline.samples = 4;
+    pipeline.samples = this.lite ? 1 : 4;
     pipeline.fxaaEnabled = true;
     pipeline.bloomEnabled = true;
     pipeline.bloomThreshold = 0.78;
     pipeline.bloomWeight = 0.32;
     pipeline.bloomKernel = 64;
-    pipeline.bloomScale = 0.5;
+    pipeline.bloomScale = this.lite ? 0.25 : 0.5;
     pipeline.imageProcessingEnabled = true;
     const ip = pipeline.imageProcessing;
     ip.toneMappingEnabled = true;

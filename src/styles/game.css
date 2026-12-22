@@ -178,6 +178,15 @@ body {
   pointer-events: auto;
 }
 
+/* While a ball is followed, stop the standings above the focus card
+   (the card sits 74px from the bottom; keep a 10px gap). */
+.ui:has(.focus:not(.hidden)) .standings {
+  max-height: max(
+    120px,
+    calc(100% - 14px - 74px - 10px - var(--focus-h, 280px))
+  );
+}
+
 .standing-row {
   display: grid;
   grid-template-columns: 26px 20px 1fr 42px 30px;
@@ -279,6 +288,8 @@ body {
 .nameplates {
   position: absolute;
   inset: 0;
+  /* Plates sort by depth among themselves, never above the panels. */
+  isolation: isolate;
   overflow: hidden;
 }
 
@@ -768,6 +779,14 @@ body {
   from {
     transform: scale(0.4);
     opacity: 0;
+  }
+}
+
+/* Short screens: trim the focus card so the standings keep some rows. */
+@media (max-height: 640px) {
+  .focus-traits,
+  .focus-hint {
+    display: none;
   }
 }
 

@@ -20,6 +20,15 @@ export function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }
 
+/** True inside another page's frame, where our address can't be shared. */
+export function isEmbedded(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 export function formatTime(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -56,5 +65,7 @@ export interface GameActions {
   /** Switches mode and starts a fresh match in it. */
   setMode(mode: ModeId): void;
   toggleMute(): boolean;
+  /** Hides everything but the essentials; returns true while hidden. */
+  toggleHidden(): boolean;
   follow(entity: Entity | null): void;
 }

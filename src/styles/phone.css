@@ -1,0 +1,471 @@
+/* Phones, small windows and phones on their side. Wide screens keep game.css. */
+
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+
+button,
+select,
+input {
+  touch-action: manipulation;
+}
+
+.controls-more {
+  display: contents;
+}
+
+.control-panel-btn,
+.control-hide,
+.control-tips {
+  display: none;
+}
+
+.focus-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: 600 15px var(--font);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.focus-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+@media (max-width: 900px), (max-height: 500px) {
+  .ui {
+    --bar-h: 58px;
+    --edge: 8px;
+    --above-bar: calc(var(--bar-h) + var(--edge) * 2);
+  }
+
+  /* Blurring what's behind a panel re-reads the whole canvas every frame. */
+  .panel {
+    backdrop-filter: none;
+    background: rgba(18, 12, 34, 0.88);
+  }
+
+  .help {
+    display: none;
+  }
+
+  /* Status */
+  .hud {
+    top: var(--edge);
+    min-width: 0;
+    width: min(264px, calc(100% - var(--edge) * 2));
+    padding: 5px 14px 8px;
+  }
+
+  .hud-row {
+    gap: 8px;
+  }
+
+  .hud-phase {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+
+  .hud-clock {
+    font-size: 21px;
+  }
+
+  .hud-alive {
+    font-size: 14px;
+  }
+
+  .hud-zone {
+    margin-top: 0;
+  }
+
+  /* Control bar */
+  .controls {
+    left: var(--edge);
+    right: var(--edge);
+    bottom: var(--edge);
+    width: auto;
+    max-width: 440px;
+    height: var(--bar-h);
+    margin: 0 auto;
+    padding: 6px;
+    transform: none;
+  }
+
+  .controls > .control-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 46px;
+    padding: 0;
+    font-size: 17px;
+  }
+
+  .controls > .control-divider,
+  .controls-more > .control-divider,
+  .control-label {
+    display: none;
+  }
+
+  .control-panel-btn {
+    display: block;
+  }
+
+  /* Menu */
+  .controls-more {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + var(--edge));
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: calc(100vh - var(--above-bar) - var(--edge));
+    max-height: calc(100dvh - var(--above-bar) - var(--edge));
+    padding: 12px;
+    overflow-y: auto;
+    touch-action: pan-y;
+    white-space: normal;
+    background: rgba(18, 12, 34, 0.96);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+  }
+
+  .ui[data-panel="menu"] .controls-more {
+    display: grid;
+  }
+
+  .controls-more > .control-btn,
+  .controls-more .control-mode select {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 8px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .controls-more .control-count {
+    justify-content: space-between;
+    padding: 0 4px;
+    font-size: 15px;
+  }
+
+  .controls-more .control-count input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    height: 46px;
+    margin: 0;
+    touch-action: none;
+  }
+
+  .controls-more .control-seed {
+    min-height: 40px;
+    margin: 0;
+    font-size: 13px;
+    grid-column: 1 / -1;
+  }
+
+  .control-tips {
+    display: block;
+    grid-column: 1 / -1;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* Standings, on demand */
+  .standings,
+  .ui:has(.focus:not(.hidden)) .standings {
+    display: none;
+    top: auto;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: var(--above-bar);
+    z-index: 2;
+    width: auto;
+    max-width: 440px;
+    max-height: min(56%, 420px);
+    margin: 0 auto;
+    background: rgba(18, 12, 34, 0.96);
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+  }
+
+  .ui[data-panel="standings"] .standings {
+    display: block;
+  }
+
+  .standing-row {
+    grid-template-columns: 30px 24px 1fr 70px 34px;
+    min-height: 42px;
+    font-size: 15px;
+  }
+
+  /* Events: only the latest few, tucked under the status panel. */
+  .killfeed {
+    top: 78px;
+    right: var(--edge);
+    width: min(230px, 60%);
+    gap: 4px;
+  }
+
+  .feed-entry {
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+
+  .feed-entry:nth-child(n + 4) {
+    display: none;
+  }
+
+  .ui[data-panel] .killfeed {
+    display: none;
+  }
+
+  /* Followed ball */
+  .focus {
+    left: var(--edge);
+    right: var(--edge);
+    bottom: var(--above-bar);
+    width: auto;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 8px 48px 8px 12px;
+  }
+
+  .focus-close {
+    top: 2px;
+    right: 2px;
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+
+  .focus-title {
+    font-size: 18px;
+    line-height: 1.2;
+  }
+
+  .focus-archetype {
+    margin-bottom: 4px;
+  }
+
+  .focus-chips {
+    margin-bottom: 0;
+  }
+
+  .focus-stats {
+    margin-bottom: 4px;
+  }
+
+  .focus-traits,
+  .focus-hint {
+    display: none;
+  }
+
+  .ui[data-panel] .focus,
+  .ui:has(.results:not(.hidden)) .focus {
+    display: none;
+  }
+
+  /* Labels over the arena */
+  .plate-head,
+  .plate-intent {
+    font-size: 11px;
+  }
+
+  .plate-bars {
+    width: 34px;
+  }
+
+  .plate-hp {
+    height: 4px;
+  }
+
+  .floater.dmg {
+    font-size: 14px;
+  }
+
+  .floater.dmg.big {
+    font-size: 18px;
+  }
+
+  .floater.tag {
+    font-size: 12px;
+  }
+
+  .tag-ringout,
+  .tag-knockout {
+    font-size: 16px !important;
+  }
+
+  /* Announcements */
+  .banner {
+    top: 30%;
+    width: calc(100% - 24px);
+  }
+
+  .banner-main {
+    font-size: 34px;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
+  .banner-sub {
+    font-size: 15px;
+  }
+
+  .banner.count .banner-main {
+    font-size: 84px;
+  }
+
+  .banner.fight .banner-main {
+    font-size: 64px;
+  }
+
+  .banner.warn .banner-main {
+    font-size: 26px;
+  }
+
+  /* Results */
+  .results {
+    left: var(--edge);
+    right: var(--edge);
+    bottom: var(--above-bar);
+    width: auto;
+    max-width: 440px;
+    max-height: calc(100% - var(--above-bar) - 84px);
+    margin: 0 auto;
+    padding: 12px 14px 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+  }
+
+  .ui[data-panel] .results {
+    display: none;
+  }
+
+  .results-head {
+    margin-bottom: 6px;
+  }
+
+  .results-trophy {
+    display: none;
+  }
+
+  .results-winner {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  .results-row {
+    grid-template-columns: 28px minmax(0, 1fr) 46px 62px;
+    font-size: 14px;
+  }
+
+  .results-row .results-stat:last-child {
+    display: none;
+  }
+
+  .results-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .results-awards {
+    margin-top: 8px;
+  }
+
+  .results-footer {
+    position: sticky;
+    bottom: 0;
+    margin: 8px -14px 0;
+    padding: 8px 14px 10px;
+    background: rgb(18, 12, 34);
+  }
+
+  .results-footer .control-btn {
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}
+
+/* A phone on its side: width to spare, no height. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ui {
+    --bar-h: 50px;
+    --edge: 6px;
+  }
+
+  .controls {
+    max-width: 380px;
+    padding: 4px;
+  }
+
+  .controls > .control-btn {
+    height: 40px;
+  }
+
+  .hud {
+    padding: 3px 14px 6px;
+  }
+
+  .killfeed {
+    top: var(--edge);
+    width: 210px;
+  }
+
+  .standings,
+  .ui:has(.focus:not(.hidden)) .standings {
+    right: auto;
+    width: 300px;
+    max-height: calc(100% - var(--above-bar) - var(--edge));
+  }
+
+  .focus {
+    right: auto;
+    width: 280px;
+  }
+
+  .results {
+    right: var(--edge);
+    left: auto;
+    width: 400px;
+    max-height: calc(100% - var(--above-bar) - var(--edge));
+  }
+
+  .results-head {
+    text-align: left;
+  }
+
+  .banner {
+    top: 40%;
+  }
+
+  /* No room for the status panel beside an open one. */
+  .ui[data-panel] .hud,
+  .ui:has(.results:not(.hidden)) .hud {
+    display: none;
+  }
+}
