@@ -38,6 +38,12 @@ export class FocusCard implements MatchView {
       this.root,
       "Click another ball or press Esc to stop following",
     );
+    // Publish the card's height so the standings list can stop above it.
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() =>
+        parent.style.setProperty("--focus-h", `${this.root.offsetHeight}px`),
+      ).observe(this.root);
+    }
   }
 
   bind(session: MatchSession): void {
