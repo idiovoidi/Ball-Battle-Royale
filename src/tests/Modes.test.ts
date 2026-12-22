@@ -7,7 +7,7 @@ import {
   parseMode,
   type ModeId,
 } from "../config/Modes";
-import { teamOf } from "../systems/match/Teams";
+import { sameTeam, teamOf, teammateSeparation } from "../systems/match/Teams";
 
 const SEEDS = [11, 22, 33, 44, 55, 66];
 
@@ -168,6 +168,86 @@ describe("game modes", () => {
         }
         expect(wins[0]).toBeGreaterThan(0);
         expect(wins[1]).toBeGreaterThan(0);
+      },
+    );
+
+    it("steers teammates apart, and nobody in free-for-all", () => {
+      for (const mode of ["teams", "classic"] as const) {
+        const session = new MatchSession({ ballCount: 12, seed: 5, mode });
+        const { world } = session;
+        const [a, ...rest] = session.roster.list();
+        const b = rest.find((r) => r.team === a.team) ?? rest[0];
+        const pa = world.require(a.entity, "transform").pos;
+        const pb = world.require(b.entity, "transform").pos;
+        pb.x = pa.x + 1.6;
+        pb.z = pa.z;
+        const push = teammateSeparation(
+          world,
+          a.entity,
+          pa,
+          world.require(a.entity, "body").radius,
+        );
+        if (mode === "teams") expect(push.x).toBeLessThan(0);
+        else expect(push).toEqual({ x: 0, z: 0 });
+        session.dispose();
+      }
+    });
+
+    it(
+      "rarely sees a ball pushed off by its own teammate",
+      { timeout: 60_000 },
+      () => {
+        let byTeammate = 0;
+        let eliminations = 0;
+        for (const seed of SEEDS) {
+          const session = new MatchSession({
+            ballCount: 12,
+            seed,
+            mode: "teams",
+          });
+          const { world } = session;
+          const lastTouch = new Map<number, { t: number; mate: boolean }>();
+          session.bus.on("eliminated", ({ victim, cause }) => {
+            eliminations++;
+            const touch = lastTouch.get(victim);
+            if (
+              cause === "ringout" &&
+              touch?.mate &&
+              session.match.time - touch.t <= 3
+            )
+              byTeammate++;
+          });
+          const maxTicks = 300 * session.config.sim.stepHz;
+          for (
+            let t = 0;
+            t < maxTicks && session.match.phase !== "finished";
+            t++
+          ) {
+            session.tick();
+            const balls = world
+              .query("transform", "body")
+              .filter((e) => !world.has(e, "falling"));
+            for (let i = 0; i < balls.length; i++)
+              for (let j = i + 1; j < balls.length; j++) {
+                const pa = world.require(balls[i], "transform").pos;
+                const pb = world.require(balls[j], "transform").pos;
+                const r =
+                  world.require(balls[i], "body").radius +
+                  world.require(balls[j], "body").radius +
+                  0.05;
+                if ((pa.x - pb.x) ** 2 + (pa.z - pb.z) ** 2 >= r * r) continue;
+                const touch = {
+                  t: session.match.time,
+                  mate: sameTeam(world, balls[i], balls[j]),
+                };
+                lastTouch.set(balls[i], touch);
+                lastTouch.set(balls[j], touch);
+              }
+          }
+          session.dispose();
+        }
+        expect(eliminations).toBeGreaterThan(0);
+        expect(byTeammate / eliminations).toBeLessThan(0.08);
       },
     );
   });

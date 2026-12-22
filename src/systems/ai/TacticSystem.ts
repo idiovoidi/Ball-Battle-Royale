@@ -14,10 +14,11 @@ import type { Entity } from "../../core/World";
 import type { SimContext } from "../../resources/SimContext";
 import { guarded } from "../../utils/Decorators";
 import type { AbilityService } from "../combat/AbilityService";
+import { TEAMMATES, teammateSeparation } from "../match/Teams";
 import { edgeAvoidance } from "./Steering";
 import { createTacticRegistry, type Tactic } from "./tactics";
 
-/** Runs each ball's current tactic every tick and layers on edge avoidance. */
+/** Runs each ball's current tactic every tick and layers on teammate spacing and edge avoidance. */
 export class TacticSystem implements SimSystem {
   readonly name = "tactics";
   private readonly tactics: Record<TacticId, Tactic> = createTacticRegistry();
@@ -59,6 +60,19 @@ export class TacticSystem implements SimSystem {
         safeRadius,
       });
       if (!keep) brain.thinkIn = 0;
+
+      if (!this.abilities.isDashing(e)) {
+        const apart = teammateSeparation(
+          world,
+          e,
+          t.pos,
+          world.require(e, "body").radius,
+        );
+        if (apart.x !== 0 || apart.z !== 0)
+          mover.dir = normalize(
+            add(mover.dir, scale(apart, TEAMMATES.spacingWeight)),
+          );
+      }
 
       if (tactic.avoidEdges && !this.abilities.isDashing(e)) {
         const push = edgeAvoidance(t.pos, safeRadius, config.ai.edgeComfort);
